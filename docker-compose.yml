@@ -1,0 +1,90 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: papamarket-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-papamarket_mantaro}
+      POSTGRES_USER: ${POSTGRES_USER:-papamarket}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CambiarEstaClaveEnVPS2026!}
+      TZ: America/Lima
+      PGTZ: America/Lima
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./infraestructura/backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-papamarket} -d ${POSTGRES_DB:-papamarket_mantaro}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: papamarket-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_NAME: PapaMarket Mantaro
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      TIMEZONE: America/Lima
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-papamarket}:${POSTGRES_PASSWORD:-CambiarEstaClaveEnVPS2026!}@postgres:5432/${POSTGRES_DB:-papamarket_mantaro}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-REEMPLAZAR_CON_SECRETO_HEX_64_CHARS_EN_VPS}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8090,http://45.94.66.201:8090}
+      AUTO_SEED_DEMO: ${AUTO_SEED_DEMO:-true}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: papamarket-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${BIND_IP:-0.0.0.0}:${HTTP_PORT:-8090}:80"
+    networks:
+      - internal
+
+  # Perfil opcional HTTPS automático con Let's Encrypt:
+  # docker compose --profile tls up -d
+  caddy:
+    image: caddy:2-alpine
+    container_name: papamarket-caddy
+    profiles: ["tls"]
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infraestructura/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - internal
+
+volumes:
+  pg_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+    driver: bridge

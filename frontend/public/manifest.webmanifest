@@ -1,0 +1,60 @@
+{
+  "name": "PapaMarket Mantaro — Comercialización y Logística de Papa",
+  "short_name": "PapaMarket",
+  "description": "Plataforma móvil y offline-first de comercialización directa, inventarios ACID, punto de reposición, trazabilidad y logística de papa del Valle del Mantaro (Junín, Perú).",
+  "lang": "es-PE",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f3ec",
+  "theme_color": "#1b4d36",
+  "categories": ["business", "finance", "productivity", "shopping"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Catálogo de Papa",
+      "short_name": "Mercado",
+      "url": "/?tab=market",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Inventarios, PR y Pedidos",
+      "short_name": "Inventarios",
+      "url": "/?tab=operations",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Mapa, Clima y Fletes",
+      "short_name": "Logística",
+      "url": "/?tab=logistics",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Analítica y Demanda",
+      "short_name": "Demanda",
+      "url": "/?tab=analytics",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
