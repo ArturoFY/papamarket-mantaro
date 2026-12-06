@@ -7,33 +7,29 @@ from sqlalchemy.exc import IntegrityError
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine
-from app.services.seed_data import seed_database_if_empty
+from app.services.reference_seed import seed_reference_data
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    settings = get_settings()
     Base.metadata.create_all(bind=engine)
-    if settings.AUTO_SEED_DEMO:
-        db = SessionLocal()
-        try:
-            seed_database_if_empty(db)
-        except IntegrityError:
-            db.rollback()
-        finally:
-            db.close()
+    db = SessionLocal()
+    try:
+        seed_reference_data(db)
+    except IntegrityError:
+        db.rollback()
+    finally:
+        db.close()
     yield
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="PapaMarket Mantaro — API Integrada (Track 2 UPLA 2026)",
+        title="AgroMantaro — Marketplace Agrícola Verificado",
         description=(
-            "Plataforma integrada de comercialización inteligente, inventarios ACID por lote, "
-            "punto de reposición, trazabilidad, cálculo logístico y pronóstico de demanda "
-            "especializada en PAPA del Valle del Mantaro (Junín, Perú). Incluye integración "
-            "externa con Open-Meteo y OpenStreetMap/OSRM."
+            "Plataforma directa de productores verificados con DNI y Face Scan (Beta) en el "
+            "Valle del Mantaro hacia consumidores validados, con negociación por WhatsApp y control anti-fraude."
         ),
         version=settings.APP_VERSION,
         lifespan=lifespan,
@@ -53,7 +49,7 @@ def create_app() -> FastAPI:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        response.headers["Permissions-Policy"] = "geolocation=(self), camera=(self), microphone=()"
         return response
 
     app.include_router(api_router)

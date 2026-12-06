@@ -1,16 +1,18 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.time_utils import now_lima
-from app.services.logistics_math import VEHICLE_CATALOG
+from app.models.entities import District
+from app.schemas.common import DistrictOut
+from app.services.validators import DELIVERY_OPTIONS, PAYMENT_OPTIONS, UNIT_LABELS
 
-router = APIRouter(tags=["Sistema"])
+router = APIRouter(tags=["Sistema y Referencias"])
 
 
-@router.get("/health", summary="Estado de salud del sistema y base de datos")
+@router.get("/health", summary="Estado de salud del servicio y base de datos")
 def health_check(db: Session = Depends(get_db)):
     settings = get_settings()
     db.execute(text("SELECT 1"))
@@ -22,32 +24,30 @@ def health_check(db: Session = Depends(get_db)):
         "timezone": settings.TIMEZONE,
         "server_time_lima": now_lima().isoformat(),
         "currency": settings.CURRENCY,
-        "primary_unit": settings.PRIMARY_UNIT,
         "database": "connected",
     }
 
 
-@router.get("/metadata", summary="Parámetros operativos y catálogo de vehículos")
-def system_metadata():
-    settings = get_settings()
+@router.get("/meta/districts", response_model=list[DistrictOut], summary="Distritos del Valle del Mantaro")
+def list_districts(db: Session = Depends(get_db)):
+    rows = db.scalars(select(District).order_by(District.province, District.name)).all()
+    return [
+        DistrictOut(
+            id=d.id,
+            name=d.name,
+            province=d.province,
+            department=d.department,
+            latitude=d.latitude,
+            longitude=d.longitude,
+        )
+        for d in rows
+    ]
+
+
+@router.get("/meta/options", summary="Catálogos de unidades, entregas y pagos")
+def list_options():
     return {
-        "app_name": settings.APP_NAME,
-        "version": settings.APP_VERSION,
-        "region": "Valle del Mantaro, Junín, Perú",
-        "language": "es-PE",
-        "currency": "PEN",
-        "currency_symbol": "S/",
-        "primary_unit": "kg",
-        "timezone": settings.TIMEZONE,
-        "vehicles": [
-            {
-                "code": v.code,
-                "label": v.label,
-                "capacity_kg": str(v.capacity_kg),
-                "fuel_yield_km_per_gal": str(v.fuel_yield_km_per_gal),
-                "driver_cost_per_trip_pen": str(v.driver_cost_per_trip_pen),
-                "maintenance_per_km_pen": str(v.maintenance_per_km_pen),
-            }
-            for v in VEHICLE_CATALOG.values()
-        ],
+        "units": [{"code": k, "label": v} for k, v in UNIT_LABELS.items()],
+        "delivery_modes": [{"code": k, "label": v} for k, v in DELIVERY_OPTIONS.items()],
+        "payment_methods": [{"code": k, "label": v} for k, v in PAYMENT_OPTIONS.items()],
     }

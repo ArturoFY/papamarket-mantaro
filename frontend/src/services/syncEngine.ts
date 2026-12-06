@@ -10,7 +10,7 @@ import {
 } from './offlineStore';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1';
-const LAST_SYNC_KEY = 'papamarket_mantaro_last_sync';
+const LAST_SYNC_KEY = 'agromantaro_last_sync';
 
 export interface SyncRunResult {
   syncedCount: number;
@@ -29,12 +29,6 @@ export function setLastSyncTimestamp(): void {
   localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
 }
 
-/**
- * Ejecuta la cola FIFO de operaciones guardadas sin internet.
- * - Si el servidor responde 2xx, elimina la operación de la cola.
- * - Si hay error de red, detiene el proceso y conserva el ítem en estado PENDING.
- * - Si el servidor responde 4xx (ej. 409 stock agotado mientras estuvo offline), marca FAILED con el detalle exacto.
- */
 export async function syncOfflineQueue(
   token: string | null,
   includeFailed = false
@@ -57,74 +51,52 @@ export async function syncOfflineQueue(
     let abortedOffline = false;
 
     for (const item of candidates) {
-      const requiresAuth = item.type !== 'SAVE_SIMULATION';
-      if (requiresAuth && !token) {
-        await updateSyncItem({
-          ...item,
-          status: 'FAILED',
-          errorMessage: 'Inicie sesión para sincronizar esta operación pendiente.',
-        });
-        failedCount += 1;
-        continue;
-      }
-
-      const syncingItem: SyncQueueItem = { ...item, status: 'SYNCING', errorMessage: undefined };
-      await updateSyncItem(syncingItem);
+      if (!token) break;
 
       try {
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (token) headers.Authorization = `Bearer ${token}`;
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        };
 
-        const res = await fetch(`${API_BASE}${item.endpoint}`, {
+        const response = await fetch(`${API_BASE}${item.endpoint}`, {
           method: item.method,
           headers,
           body: JSON.stringify(item.payload),
         });
 
-        if (res.ok) {
+        if (response.ok) {
           await removeSyncItem(item.id);
           syncedCount += 1;
-        } else if (res.status >= 500) {
-          // Error temporal del servidor: dejar pendiente para reintentar
-          await updateSyncItem({
-            ...item,
-            status: 'PENDING',
-            retryCount: item.retryCount + 1,
-            errorMessage: `Servidor ocupado (HTTP ${res.status}). Se reintentará automáticamente.`,
-          });
+          setLastSyncTimestamp();
+          continue;
+        }
+
+        let detail = `Error HTTP ${response.status}`;
+        try {
+          const errJson = (await response.json()) as { detail?: string };
+          if (errJson.detail) detail = errJson.detail;
+        } catch {
+          // noop
+        }
+
+        if (response.status >= 500) {
           abortedOffline = true;
           break;
-        } else {
-          // Error de negocio 4xx (ej. stock insuficiente 409 o permisos 403)
-          let detail = `Error HTTP ${res.status} al sincronizar.`;
-          try {
-            const body = await res.json();
-            if (typeof body.detail === 'string') detail = body.detail;
-          } catch {
-            // ignore
-          }
-          await updateSyncItem({
-            ...item,
-            status: 'FAILED',
-            retryCount: item.retryCount + 1,
-            errorMessage: detail,
-          });
-          failedCount += 1;
         }
-      } catch {
-        // Error de red (volvió a desconectarse)
-        await updateSyncItem({
+
+        const updated: SyncQueueItem = {
           ...item,
-          status: 'PENDING',
-          errorMessage: undefined,
-        });
+          status: 'FAILED',
+          retryCount: item.retryCount + 1,
+          lastError: detail,
+        };
+        await updateSyncItem(updated);
+        failedCount += 1;
+      } catch {
         abortedOffline = true;
         break;
       }
-    }
-
-    if (syncedCount > 0 || (!abortedOffline && candidates.length === 0)) {
-      setLastSyncTimestamp();
     }
 
     const remaining = await getSyncQueue();
@@ -134,25 +106,37 @@ export async function syncOfflineQueue(
       remainingCount: remaining.length,
       abortedOffline,
     };
-  })().finally(() => {
-    activeSyncPromise = null;
-  });
+  })();
 
-  return activeSyncPromise;
+  try {
+    return await activeSyncPromise;
+  } finally {
+    activeSyncPromise = null;
+  }
 }
 
-export function registerServiceWorker(onTriggerSync: () => void): void {
+export function registerAppServiceWorker(onTriggerSync: () => void): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
   const doRegister = () => {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then((reg) => {
-        reg.update().catch(() => {});
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+        reg.addEventListener('updatefound', () => {
+          const next = reg.installing;
+          if (!next) return;
+          next.addEventListener('statechange', () => {
+            if (next.state === 'installed' && navigator.serviceWorker.controller) {
+              next.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
       })
       .catch(() => {
-        // En HTTP plano distinto de localhost el navegador bloquea SW por seguridad;
-        // IndexedDB y la cola offline siguen funcionando normalmente.
+        // Ignorado en HTTP plano fuera de localhost
       });
   };
 

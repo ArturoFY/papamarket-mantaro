@@ -1,16 +1,16 @@
 {
-  "name": "PapaMarket Mantaro — Comercialización y Logística de Papa",
-  "short_name": "PapaMarket",
-  "description": "Plataforma móvil y offline-first de comercialización directa, inventarios ACID, punto de reposición, trazabilidad y logística de papa del Valle del Mantaro (Junín, Perú).",
+  "name": "AgroMantaro — Productores Verificados del Valle del Mantaro",
+  "short_name": "AgroMantaro",
+  "description": "Compra y vende cosechas directamente con productores y compradores verificados con DNI y Face Scan (Beta) en el Valle del Mantaro.",
   "lang": "es-PE",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f6f3ec",
-  "theme_color": "#1b4d36",
-  "categories": ["business", "finance", "productivity", "shopping"],
+  "background_color": "#f4f5f2",
+  "theme_color": "#14532d",
+  "categories": ["business", "shopping", "food"],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -33,27 +33,21 @@
   ],
   "shortcuts": [
     {
-      "name": "Catálogo de Papa",
-      "short_name": "Mercado",
+      "name": "Cosechas Disponibles",
+      "short_name": "Cosechas",
       "url": "/?tab=market",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Inventarios, PR y Pedidos",
-      "short_name": "Inventarios",
-      "url": "/?tab=operations",
+      "name": "Directorio de Productores",
+      "short_name": "Productores",
+      "url": "/?tab=producers",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Mapa, Clima y Fletes",
-      "short_name": "Logística",
-      "url": "/?tab=logistics",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "Analítica y Demanda",
-      "short_name": "Demanda",
-      "url": "/?tab=analytics",
+      "name": "Publicar Cosecha",
+      "short_name": "Mi Chacra",
+      "url": "/?tab=farm",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

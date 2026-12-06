@@ -1,18 +1,35 @@
+import tempfile
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import get_settings
 from app.core.database import Base, get_db
 from app.core.security import auth_rate_limiter
 from app.main import create_app
-from app.services.seed_data import seed_database_if_empty
+from app.services.reference_seed import seed_reference_data
 
 
 @pytest.fixture()
-def client():
-    """Cliente de pruebas aislado con BD SQLite en memoria y semilla limpia por test."""
+def test_env(monkeypatch, tmp_path: Path):
+    """Configura un entorno aislado por test (UPLOAD_DIR temporal y sin admin por defecto)."""
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("UPLOAD_DIR", str(upload_dir))
+    monkeypatch.setenv("ADMIN_EMAIL", "")
+    monkeypatch.setenv("ADMIN_PASSWORD", "")
+    get_settings.cache_clear()
+    yield upload_dir
+    get_settings.cache_clear()
+
+
+@pytest.fixture()
+def client(test_env):
+    """Cliente de pruebas aislado con BD SQLite en memoria y solo catálogos de referencia."""
     auth_rate_limiter.reset()
     engine = create_engine(
         "sqlite:///:memory:",
@@ -32,7 +49,7 @@ def client():
 
     seed_db = TestingSessionLocal()
     try:
-        seed_database_if_empty(seed_db)
+        seed_reference_data(seed_db)
     finally:
         seed_db.close()
 
@@ -48,4 +65,5 @@ def client():
     app.dependency_overrides[get_db] = override_get_db
 
     with TestClient(app) as tc:
+        tc._testing_session_local = TestingSessionLocal  # type: ignore[attr-defined]
         yield tc

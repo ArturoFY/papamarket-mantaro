@@ -1,267 +1,233 @@
--- =============================================================================
--- PapaMarket Mantaro — Esquema Físico Relacional 3FN (PostgreSQL 16)
--- III Hackathon en Ingeniería de Sistemas y Computación UPLA 2026 — Track 2
--- Generado directamente desde el modelo ORM SQLAlchemy 2.0 (13 tablas 3FN)
--- =============================================================================
-
-SET TIME ZONE 'America/Lima';
-
-CREATE TABLE crop_categories (
-	id SERIAL NOT NULL, 
-	slug VARCHAR(60) NOT NULL, 
-	name VARCHAR(80) NOT NULL, 
-	default_merma_pct NUMERIC(5, 2) NOT NULL, 
-	storage_days_typical INTEGER NOT NULL, 
-	PRIMARY KEY (id), 
-	UNIQUE (slug), 
-	UNIQUE (name)
-);
-
+-- AgroMantaro PostgreSQL 16 Schema (3FN)
+-- Generado desde SQLAlchemy ORM
 CREATE TABLE districts (
 	id SERIAL NOT NULL, 
-	name VARCHAR(100) NOT NULL, 
-	province VARCHAR(100) NOT NULL, 
+	name VARCHAR(80) NOT NULL, 
+	province VARCHAR(80) NOT NULL, 
 	department VARCHAR(80) NOT NULL, 
-	altitude_masl INTEGER NOT NULL, 
-	is_producing_zone BOOLEAN NOT NULL, 
-	latitude NUMERIC(9, 6) NOT NULL, 
-	longitude NUMERIC(9, 6) NOT NULL, 
-	PRIMARY KEY (id), 
-	CONSTRAINT uq_district_name_province UNIQUE (name, province)
+	latitude FLOAT NOT NULL, 
+	longitude FLOAT NOT NULL, 
+	PRIMARY KEY (id)
 );
-
-CREATE INDEX ix_districts_producing ON districts (is_producing_zone, province);
-
-CREATE TABLE historical_demand (
-	id SERIAL NOT NULL, 
-	crop_name VARCHAR(120) NOT NULL, 
-	category_id INTEGER NOT NULL, 
-	district_name VARCHAR(100) NOT NULL, 
-	year INTEGER NOT NULL, 
-	month INTEGER NOT NULL, 
-	demand_kg NUMERIC(12, 2) NOT NULL, 
-	avg_price_pen_kg NUMERIC(10, 2) NOT NULL, 
-	data_source_label VARCHAR(180) NOT NULL, 
-	is_reference_dataset BOOLEAN NOT NULL, 
-	PRIMARY KEY (id), 
-	CONSTRAINT uq_hist_crop_period UNIQUE (crop_name, district_name, year, month), 
-	CONSTRAINT ck_hist_month CHECK (month >= 1 AND month <= 12), 
-	CONSTRAINT ck_hist_demand_nonneg CHECK (demand_kg >= 0), 
-	FOREIGN KEY(category_id) REFERENCES crop_categories (id)
-);
-
-CREATE INDEX ix_hist_crop_time ON historical_demand (crop_name, year, month);
-
-CREATE TABLE markets (
-	id SERIAL NOT NULL, 
-	name VARCHAR(140) NOT NULL, 
-	market_type VARCHAR(40) NOT NULL, 
-	district_id INTEGER NOT NULL, 
-	commission_pct NUMERIC(5, 2) NOT NULL, 
-	unloading_fee_per_kg NUMERIC(8, 4) NOT NULL, 
-	notes TEXT, 
-	PRIMARY KEY (id), 
-	UNIQUE (name), 
-	FOREIGN KEY(district_id) REFERENCES districts (id)
-);
+CREATE UNIQUE INDEX ix_districts_name ON districts (name);
 
 CREATE TABLE users (
 	id SERIAL NOT NULL, 
 	full_name VARCHAR(120) NOT NULL, 
-	email VARCHAR(160) NOT NULL, 
+	email VARCHAR(150) NOT NULL, 
 	password_hash VARCHAR(255) NOT NULL, 
 	role VARCHAR(20) NOT NULL, 
-	phone VARCHAR(25), 
-	organization_name VARCHAR(140), 
+	dni VARCHAR(8) NOT NULL, 
+	whatsapp_phone VARCHAR(20) NOT NULL, 
 	district_id INTEGER, 
-	privacy_consent_accepted BOOLEAN NOT NULL, 
-	privacy_consent_at TIMESTAMP WITH TIME ZONE, 
+	avatar_url VARCHAR(255), 
+	verification_status VARCHAR(20) NOT NULL, 
+	verified_at TIMESTAMP WITH TIME ZONE, 
 	is_active BOOLEAN NOT NULL, 
-	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
-	PRIMARY KEY (id), 
-	CONSTRAINT ck_user_role CHECK (role IN ('PRODUCTOR', 'COMPRADOR', 'ADMIN')), 
-	FOREIGN KEY(district_id) REFERENCES districts (id)
-);
-
-CREATE UNIQUE INDEX ix_users_email ON users (email);
-
-CREATE TABLE audit_logs (
-	id SERIAL NOT NULL, 
-	user_id INTEGER, 
-	action VARCHAR(80) NOT NULL, 
-	entity_type VARCHAR(60) NOT NULL, 
-	entity_id VARCHAR(60), 
-	ip_address VARCHAR(64), 
-	detail_json TEXT, 
-	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
-	PRIMARY KEY (id), 
-	FOREIGN KEY(user_id) REFERENCES users (id)
-);
-
-CREATE INDEX ix_audit_entity_created ON audit_logs (entity_type, created_at);
-
-CREATE TABLE logistics_simulations (
-	id SERIAL NOT NULL, 
-	user_id INTEGER, 
-	product_name VARCHAR(140) NOT NULL, 
-	origin_district_id INTEGER NOT NULL, 
-	destination_market_id INTEGER NOT NULL, 
-	quantity_kg NUMERIC(12, 2) NOT NULL, 
-	vehicle_type VARCHAR(50) NOT NULL, 
-	sale_price_pen_kg NUMERIC(10, 2) NOT NULL, 
-	production_cost_pen_kg NUMERIC(10, 2) NOT NULL, 
-	total_logistics_cost_pen NUMERIC(12, 2) NOT NULL, 
-	unit_logistics_cost_pen NUMERIC(10, 4) NOT NULL, 
-	net_profit_pen NUMERIC(12, 2) NOT NULL, 
-	net_margin_pct NUMERIC(7, 2) NOT NULL, 
-	break_even_price_pen NUMERIC(10, 2) NOT NULL, 
-	viability_label VARCHAR(30) NOT NULL, 
-	payload_json TEXT NOT NULL, 
-	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
-	PRIMARY KEY (id), 
-	FOREIGN KEY(user_id) REFERENCES users (id), 
-	FOREIGN KEY(origin_district_id) REFERENCES districts (id), 
-	FOREIGN KEY(destination_market_id) REFERENCES markets (id)
-);
-
-CREATE TABLE orders (
-	id SERIAL NOT NULL, 
-	order_code VARCHAR(40) NOT NULL, 
-	buyer_id INTEGER NOT NULL, 
-	producer_id INTEGER NOT NULL, 
-	destination_market_id INTEGER, 
-	delivery_address VARCHAR(240) NOT NULL, 
-	status VARCHAR(25) NOT NULL, 
-	transporter_name VARCHAR(120), 
-	vehicle_plate VARCHAR(25), 
-	dispatch_guide_code VARCHAR(50), 
-	subtotal_pen NUMERIC(12, 2) NOT NULL, 
-	estimated_logistics_pen NUMERIC(12, 2) NOT NULL, 
-	total_pen NUMERIC(12, 2) NOT NULL, 
-	total_kg NUMERIC(12, 2) NOT NULL, 
-	notes TEXT, 
+	suspension_reason VARCHAR(300), 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 
-	CONSTRAINT ck_order_status CHECK (status IN ('PENDIENTE', 'CONFIRMADO', 'EN_PREPARACION', 'EN_TRANSITO', 'ENTREGADO', 'CANCELADO')), 
-	CONSTRAINT ck_order_kg_pos CHECK (total_kg > 0), 
-	CONSTRAINT ck_order_total_nonneg CHECK (total_pen >= 0), 
-	UNIQUE (order_code), 
-	FOREIGN KEY(buyer_id) REFERENCES users (id), 
-	FOREIGN KEY(producer_id) REFERENCES users (id), 
-	FOREIGN KEY(destination_market_id) REFERENCES markets (id)
+	CONSTRAINT ck_users_role CHECK (role IN ('PRODUCER', 'CONSUMER', 'ADMIN')), 
+	CONSTRAINT ck_users_verification_status CHECK (verification_status IN ('PENDING', 'VERIFIED_BETA', 'SUSPENDED', 'BANNED')), 
+	FOREIGN KEY(district_id) REFERENCES districts (id)
+);
+CREATE INDEX ix_users_district_id ON users (district_id);
+CREATE UNIQUE INDEX ix_users_dni ON users (dni);
+CREATE UNIQUE INDEX ix_users_email ON users (email);
+CREATE INDEX ix_users_role ON users (role);
+CREATE INDEX ix_users_verification_status ON users (verification_status);
+CREATE UNIQUE INDEX ix_users_whatsapp_phone ON users (whatsapp_phone);
+
+CREATE TABLE audit_logs (
+	id SERIAL NOT NULL, 
+	actor_user_id INTEGER, 
+	action VARCHAR(80) NOT NULL, 
+	entity_type VARCHAR(50) NOT NULL, 
+	entity_id VARCHAR(64), 
+	details TEXT, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(actor_user_id) REFERENCES users (id)
+);
+CREATE INDEX ix_audit_logs_action ON audit_logs (action);
+CREATE INDEX ix_audit_logs_actor_user_id ON audit_logs (actor_user_id);
+
+CREATE TABLE categories (
+	id SERIAL NOT NULL, 
+	name VARCHAR(80) NOT NULL, 
+	slug VARCHAR(100) NOT NULL, 
+	description VARCHAR(240) NOT NULL, 
+	icon_name VARCHAR(40) NOT NULL, 
+	is_official BOOLEAN NOT NULL, 
+	is_active BOOLEAN NOT NULL, 
+	created_by_user_id INTEGER, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(created_by_user_id) REFERENCES users (id)
+);
+CREATE UNIQUE INDEX ix_categories_slug ON categories (slug);
+
+CREATE TABLE producer_profiles (
+	id SERIAL NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	farm_name VARCHAR(140) NOT NULL, 
+	community_name VARCHAR(140) NOT NULL, 
+	ruc VARCHAR(11), 
+	bio TEXT NOT NULL, 
+	experience_years INTEGER NOT NULL, 
+	hectares FLOAT, 
+	address_reference VARCHAR(220) NOT NULL, 
+	latitude FLOAT, 
+	longitude FLOAT, 
+	delivery_modes VARCHAR(160) NOT NULL, 
+	payment_methods VARCHAR(160) NOT NULL, 
+	farm_photos_json TEXT NOT NULL, 
+	rating_avg FLOAT NOT NULL, 
+	rating_count INTEGER NOT NULL, 
+	completed_deals_count INTEGER NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT ck_producer_experience CHECK (experience_years >= 0), 
+	CONSTRAINT ck_producer_rating_avg CHECK (rating_avg >= 0 AND rating_avg <= 5), 
+	UNIQUE (user_id), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
-CREATE INDEX ix_orders_buyer_status ON orders (buyer_id, status);
-CREATE INDEX ix_orders_created ON orders (created_at);
-CREATE INDEX ix_orders_producer_status ON orders (producer_id, status);
+CREATE TABLE verification_records (
+	id SERIAL NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	dni_number VARCHAR(8) NOT NULL, 
+	dni_photo_filename VARCHAR(120) NOT NULL, 
+	selfie_photo_filename VARCHAR(120) NOT NULL, 
+	liveness_challenge VARCHAR(120) NOT NULL, 
+	liveness_passed BOOLEAN NOT NULL, 
+	face_score FLOAT NOT NULL, 
+	capture_mode VARCHAR(40) NOT NULL, 
+	client_metadata TEXT NOT NULL, 
+	consent_accepted BOOLEAN NOT NULL, 
+	verified_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (user_id), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
 
-CREATE TABLE products (
+CREATE TABLE harvests (
 	id SERIAL NOT NULL, 
 	producer_id INTEGER NOT NULL, 
 	category_id INTEGER NOT NULL, 
 	district_id INTEGER NOT NULL, 
-	name VARCHAR(140) NOT NULL, 
+	title VARCHAR(160) NOT NULL, 
 	variety VARCHAR(100) NOT NULL, 
-	quality_grade VARCHAR(20) NOT NULL, 
-	price_per_kg_pen NUMERIC(10, 2) NOT NULL, 
-	production_cost_per_kg_pen NUMERIC(10, 2) NOT NULL, 
-	min_order_kg NUMERIC(10, 2) NOT NULL, 
-	sack_weight_kg NUMERIC(6, 2) NOT NULL, 
-	reorder_point_kg NUMERIC(10, 2) NOT NULL, 
 	description TEXT NOT NULL, 
-	image_url VARCHAR(255), 
-	is_active BOOLEAN NOT NULL, 
+	unit_type VARCHAR(30) NOT NULL, 
+	unit_weight_kg FLOAT, 
+	price_per_unit NUMERIC(10, 2) NOT NULL, 
+	available_quantity NUMERIC(12, 2) NOT NULL, 
+	min_order_quantity NUMERIC(10, 2) NOT NULL, 
+	harvest_date DATE NOT NULL, 
+	quality_grade VARCHAR(40) NOT NULL, 
+	delivery_modes VARCHAR(160) NOT NULL, 
+	payment_methods VARCHAR(160) NOT NULL, 
+	is_negotiable BOOLEAN NOT NULL, 
+	status VARCHAR(20) NOT NULL, 
+	views_count INTEGER NOT NULL, 
+	inquiries_count INTEGER NOT NULL, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 
-	CONSTRAINT ck_product_grade CHECK (quality_grade IN ('EXTRA', 'PRIMERA', 'SEGUNDA', 'ORGANICA')), 
-	CONSTRAINT ck_product_price_pos CHECK (price_per_kg_pen > 0), 
-	CONSTRAINT ck_product_cost_nonneg CHECK (production_cost_per_kg_pen >= 0), 
-	CONSTRAINT ck_product_min_order_pos CHECK (min_order_kg > 0), 
-	CONSTRAINT ck_product_reorder_nonneg CHECK (reorder_point_kg >= 0), 
+	CONSTRAINT ck_harvests_price_positive CHECK (price_per_unit > 0), 
+	CONSTRAINT ck_harvests_qty_nonneg CHECK (available_quantity >= 0), 
+	CONSTRAINT ck_harvests_min_order_pos CHECK (min_order_quantity > 0), 
+	CONSTRAINT ck_harvests_status CHECK (status IN ('ACTIVE', 'PAUSED', 'SOLD_OUT', 'REMOVED')), 
 	FOREIGN KEY(producer_id) REFERENCES users (id), 
-	FOREIGN KEY(category_id) REFERENCES crop_categories (id), 
+	FOREIGN KEY(category_id) REFERENCES categories (id), 
 	FOREIGN KEY(district_id) REFERENCES districts (id)
 );
+CREATE INDEX ix_harvests_category_id ON harvests (category_id);
+CREATE INDEX ix_harvests_district_id ON harvests (district_id);
+CREATE INDEX ix_harvests_producer_id ON harvests (producer_id);
+CREATE INDEX ix_harvests_status ON harvests (status);
 
-CREATE INDEX ix_products_filter ON products (is_active, category_id, district_id);
-CREATE INDEX ix_products_producer ON products (producer_id, is_active);
-
-CREATE TABLE route_distances (
+CREATE TABLE contact_inquiries (
 	id SERIAL NOT NULL, 
-	origin_district_id INTEGER NOT NULL, 
-	destination_market_id INTEGER NOT NULL, 
-	distance_km NUMERIC(8, 2) NOT NULL, 
-	estimated_hours NUMERIC(5, 2) NOT NULL, 
-	toll_cost_pen NUMERIC(10, 2) NOT NULL, 
-	road_difficulty_factor NUMERIC(4, 2) NOT NULL, 
-	PRIMARY KEY (id), 
-	CONSTRAINT uq_route_origin_dest UNIQUE (origin_district_id, destination_market_id), 
-	CONSTRAINT ck_route_distance_positive CHECK (distance_km > 0), 
-	CONSTRAINT ck_route_toll_nonneg CHECK (toll_cost_pen >= 0), 
-	FOREIGN KEY(origin_district_id) REFERENCES districts (id), 
-	FOREIGN KEY(destination_market_id) REFERENCES markets (id)
-);
-
-CREATE TABLE inventory_lots (
-	id SERIAL NOT NULL, 
-	product_id INTEGER NOT NULL, 
-	lot_code VARCHAR(50) NOT NULL, 
-	harvest_date DATE NOT NULL, 
-	expiry_date DATE, 
-	initial_kg NUMERIC(12, 2) NOT NULL, 
-	available_kg NUMERIC(12, 2) NOT NULL, 
-	reserved_kg NUMERIC(12, 2) NOT NULL, 
-	sold_kg NUMERIC(12, 2) NOT NULL, 
-	merma_kg NUMERIC(12, 2) NOT NULL, 
-	storage_location VARCHAR(160) NOT NULL, 
+	harvest_id INTEGER NOT NULL, 
+	buyer_id INTEGER NOT NULL, 
+	producer_id INTEGER NOT NULL, 
+	requested_quantity NUMERIC(10, 2) NOT NULL, 
+	offered_unit_price NUMERIC(10, 2), 
+	estimated_total_pen NUMERIC(12, 2) NOT NULL, 
+	preferred_delivery VARCHAR(60) NOT NULL, 
+	preferred_payment VARCHAR(60) NOT NULL, 
+	message VARCHAR(500) NOT NULL, 
+	channel VARCHAR(20) NOT NULL, 
 	status VARCHAR(20) NOT NULL, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 
-	CONSTRAINT ck_lot_initial_pos CHECK (initial_kg > 0), 
-	CONSTRAINT ck_lot_avail_nonneg CHECK (available_kg >= 0), 
-	CONSTRAINT ck_lot_reserved_nonneg CHECK (reserved_kg >= 0), 
-	CONSTRAINT ck_lot_sold_nonneg CHECK (sold_kg >= 0), 
-	CONSTRAINT ck_lot_merma_nonneg CHECK (merma_kg >= 0), 
-	CONSTRAINT ck_lot_status CHECK (status IN ('DISPONIBLE', 'AGOTADO', 'VENCIDO', 'PAUSADO')), 
-	FOREIGN KEY(product_id) REFERENCES products (id), 
-	UNIQUE (lot_code)
+	CONSTRAINT ck_inquiry_qty_pos CHECK (requested_quantity > 0), 
+	CONSTRAINT ck_inquiry_channel CHECK (channel IN ('WHATSAPP', 'CALL')), 
+	CONSTRAINT ck_inquiry_status CHECK (status IN ('CONTACTED', 'AGREED', 'COMPLETED', 'CANCELLED')), 
+	FOREIGN KEY(harvest_id) REFERENCES harvests (id), 
+	FOREIGN KEY(buyer_id) REFERENCES users (id), 
+	FOREIGN KEY(producer_id) REFERENCES users (id)
 );
+CREATE INDEX ix_contact_inquiries_buyer_id ON contact_inquiries (buyer_id);
+CREATE INDEX ix_contact_inquiries_harvest_id ON contact_inquiries (harvest_id);
+CREATE INDEX ix_contact_inquiries_producer_id ON contact_inquiries (producer_id);
+CREATE INDEX ix_contact_inquiries_status ON contact_inquiries (status);
 
-CREATE INDEX ix_lots_product_status ON inventory_lots (product_id, status);
-
-CREATE TABLE inventory_movements (
+CREATE TABLE fraud_reports (
 	id SERIAL NOT NULL, 
-	lot_id INTEGER NOT NULL, 
-	movement_type VARCHAR(20) NOT NULL, 
-	quantity_kg NUMERIC(12, 2) NOT NULL, 
-	reference_order_id INTEGER, 
-	reason VARCHAR(240) NOT NULL, 
-	performed_by_id INTEGER NOT NULL, 
+	reporter_id INTEGER NOT NULL, 
+	reported_user_id INTEGER NOT NULL, 
+	harvest_id INTEGER, 
+	reason VARCHAR(40) NOT NULL, 
+	details TEXT NOT NULL, 
+	evidence_image_url VARCHAR(255), 
+	status VARCHAR(30) NOT NULL, 
+	admin_notes TEXT NOT NULL, 
+	resolved_by_admin_id INTEGER, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	resolved_at TIMESTAMP WITH TIME ZONE, 
+	PRIMARY KEY (id), 
+	CONSTRAINT ck_fraud_report_reason CHECK (reason IN ('ESTAFADOR_PAGO', 'PRODUCTO_FALSO', 'SUPLANTACION_IDENTIDAD', 'NO_ENTREGO_PEDIDO', 'PRECIO_ENGANOSO', 'OTRO')), 
+	CONSTRAINT ck_fraud_report_status CHECK (status IN ('OPEN', 'REVIEWED_DISMISSED', 'ACTION_SUSPENDED', 'ACTION_BANNED')), 
+	FOREIGN KEY(reporter_id) REFERENCES users (id), 
+	FOREIGN KEY(reported_user_id) REFERENCES users (id), 
+	FOREIGN KEY(harvest_id) REFERENCES harvests (id), 
+	FOREIGN KEY(resolved_by_admin_id) REFERENCES users (id)
+);
+CREATE INDEX ix_fraud_reports_reported_user_id ON fraud_reports (reported_user_id);
+CREATE INDEX ix_fraud_reports_reporter_id ON fraud_reports (reporter_id);
+CREATE INDEX ix_fraud_reports_status ON fraud_reports (status);
+
+CREATE TABLE harvest_images (
+	id SERIAL NOT NULL, 
+	harvest_id INTEGER NOT NULL, 
+	image_url VARCHAR(255) NOT NULL, 
+	sort_order INTEGER NOT NULL, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 
-	CONSTRAINT ck_movement_type CHECK (movement_type IN ('INGRESO', 'RESERVA', 'VENTA', 'LIBERACION', 'MERMA', 'AJUSTE')), 
-	CONSTRAINT ck_movement_qty_pos CHECK (quantity_kg > 0), 
-	FOREIGN KEY(lot_id) REFERENCES inventory_lots (id), 
-	FOREIGN KEY(reference_order_id) REFERENCES orders (id), 
-	FOREIGN KEY(performed_by_id) REFERENCES users (id)
+	FOREIGN KEY(harvest_id) REFERENCES harvests (id) ON DELETE CASCADE
 );
+CREATE INDEX ix_harvest_images_harvest_id ON harvest_images (harvest_id);
 
-CREATE INDEX ix_movements_lot_created ON inventory_movements (lot_id, created_at);
-
-CREATE TABLE order_items (
+CREATE TABLE reviews (
 	id SERIAL NOT NULL, 
-	order_id INTEGER NOT NULL, 
-	product_id INTEGER NOT NULL, 
-	lot_id INTEGER NOT NULL, 
-	quantity_kg NUMERIC(12, 2) NOT NULL, 
-	unit_price_pen NUMERIC(10, 2) NOT NULL, 
-	line_total_pen NUMERIC(12, 2) NOT NULL, 
+	inquiry_id INTEGER NOT NULL, 
+	producer_id INTEGER NOT NULL, 
+	buyer_id INTEGER NOT NULL, 
+	rating INTEGER NOT NULL, 
+	comment VARCHAR(500) NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 
-	CONSTRAINT ck_order_item_qty_pos CHECK (quantity_kg > 0), 
-	CONSTRAINT ck_order_item_price_pos CHECK (unit_price_pen > 0), 
-	FOREIGN KEY(order_id) REFERENCES orders (id), 
-	FOREIGN KEY(product_id) REFERENCES products (id), 
-	FOREIGN KEY(lot_id) REFERENCES inventory_lots (id)
+	CONSTRAINT ck_review_rating_range CHECK (rating >= 1 AND rating <= 5), 
+	CONSTRAINT uq_review_per_inquiry UNIQUE (inquiry_id), 
+	FOREIGN KEY(inquiry_id) REFERENCES contact_inquiries (id), 
+	FOREIGN KEY(producer_id) REFERENCES users (id), 
+	FOREIGN KEY(buyer_id) REFERENCES users (id)
 );
+CREATE INDEX ix_reviews_buyer_id ON reviews (buyer_id);
+CREATE INDEX ix_reviews_producer_id ON reviews (producer_id);
+

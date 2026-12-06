@@ -1,38 +1,27 @@
 /**
- * Almacén Offline en IndexedDB para AgroMarket Mantaro.
- * - `api_cache`: Guarda lecturas de catálogo, distritos, mercados, rutas, lotes, pedidos y analítica.
- * - `sync_queue`: Cola FIFO persistente de operaciones realizadas sin internet para sincronizar al reconectar.
+ * Almacenamiento IndexedDB Offline-First para AgroMantaro.
+ * Almacena caché de lectura (cosechas, categorías, distritos, productores)
+ * y cola FIFO de cosechas guardadas sin conexión desde la chacra.
  */
 
-const DB_NAME = 'papamarket_mantaro_offline_v1';
+const DB_NAME = 'agromantaro_offline_v1';
 const DB_VERSION = 1;
 const STORE_CACHE = 'api_cache';
 const STORE_QUEUE = 'sync_queue';
 
-export type OfflineActionType =
-  | 'CREATE_ORDER'
-  | 'CREATE_PRODUCT'
-  | 'RECORD_MOVEMENT'
-  | 'UPDATE_ORDER_STATUS'
-  | 'SAVE_SIMULATION';
+export type OfflineActionType = 'CREATE_HARVEST';
 
 export interface SyncQueueItem {
   id: string;
   type: OfflineActionType;
   label: string;
   endpoint: string;
-  method: 'POST' | 'PATCH';
+  method: 'POST';
   payload: Record<string, unknown>;
   createdAt: string;
-  status: 'PENDING' | 'SYNCING' | 'FAILED';
-  errorMessage?: string;
+  status: 'PENDING' | 'FAILED';
+  lastError?: string;
   retryCount: number;
-}
-
-export interface CachedEntry<T = unknown> {
-  key: string;
-  data: T;
-  updatedAt: string;
 }
 
 type Listener = () => void;
@@ -40,26 +29,19 @@ const listeners = new Set<Listener>();
 
 export function subscribeOfflineStore(fn: Listener): () => void {
   listeners.add(fn);
-  return () => listeners.delete(fn);
+  return () => {
+    listeners.delete(fn);
+  };
 }
 
 function notify() {
-  listeners.forEach((fn) => {
-    try {
-      fn();
-    } catch {
-      // ignore listener errors
-    }
-  });
+  listeners.forEach((fn) => fn());
 }
 
-let dbPromise: Promise<IDBDatabase> | null = null;
-
 function openDb(): Promise<IDBDatabase> {
-  if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB no disponible en este navegador.'));
+      reject(new Error('IndexedDB no disponible'));
       return;
     }
     const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -69,24 +51,22 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_CACHE, { keyPath: 'key' });
       }
       if (!db.objectStoreNames.contains(STORE_QUEUE)) {
-        const store = db.createObjectStore(STORE_QUEUE, { keyPath: 'id' });
-        store.createIndex('createdAt', 'createdAt', { unique: false });
+        db.createObjectStore(STORE_QUEUE, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
-  return dbPromise;
 }
 
 function makeId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
-  return `off-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  return `off-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
 }
 
-export async function setCachedData<T>(key: string, data: T): Promise<void> {
+export async function cacheSet<T>(key: string, data: T): Promise<void> {
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
@@ -94,23 +74,29 @@ export async function setCachedData<T>(key: string, data: T): Promise<void> {
       tx.objectStore(STORE_CACHE).put({
         key,
         data,
-        updatedAt: new Date().toISOString(),
-      } satisfies CachedEntry<T>);
+        savedAt: new Date().toISOString(),
+      });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    // Fallback silencioso si el almacenamiento está restringido
+    // No bloquear ejecución si almacenamiento está restringido
   }
 }
 
-export async function getCachedData<T>(key: string): Promise<CachedEntry<T> | null> {
+export async function cacheGet<T>(key: string): Promise<{ data: T; savedAt: string } | null> {
   try {
     const db = await openDb();
-    return await new Promise<CachedEntry<T> | null>((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_CACHE, 'readonly');
       const req = tx.objectStore(STORE_CACHE).get(key);
-      req.onsuccess = () => resolve((req.result as CachedEntry<T> | undefined) ?? null);
+      req.onsuccess = () => {
+        if (req.result) {
+          resolve({ data: req.result.data as T, savedAt: req.result.savedAt as string });
+        } else {
+          resolve(null);
+        }
+      };
       req.onerror = () => reject(req.error);
     });
   } catch {
@@ -132,20 +118,17 @@ export async function getCacheCount(): Promise<number> {
   }
 }
 
-export async function enqueueOfflineAction(input: {
-  type: OfflineActionType;
-  label: string;
-  endpoint: string;
-  method: 'POST' | 'PATCH';
-  payload: Record<string, unknown>;
-}): Promise<SyncQueueItem> {
+export async function enqueueOfflineHarvest(
+  label: string,
+  payload: Record<string, unknown>
+): Promise<SyncQueueItem> {
   const item: SyncQueueItem = {
     id: makeId(),
-    type: input.type,
-    label: input.label,
-    endpoint: input.endpoint,
-    method: input.method,
-    payload: input.payload,
+    type: 'CREATE_HARVEST',
+    label,
+    endpoint: '/harvests',
+    method: 'POST',
+    payload,
     createdAt: new Date().toISOString(),
     status: 'PENDING',
     retryCount: 0,
@@ -159,14 +142,13 @@ export async function enqueueOfflineAction(input: {
   });
   notify();
 
-  // Registrar Background Sync API si el navegador lo soporta
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     navigator.serviceWorker.ready
       .then((reg) => {
         const syncReg = reg as ServiceWorkerRegistration & {
           sync?: { register: (tag: string) => Promise<void> };
         };
-        return syncReg.sync?.register('papamarket-sync-queue');
+        return syncReg.sync?.register('agromantaro-sync-queue');
       })
       .catch(() => {});
   }
@@ -177,13 +159,13 @@ export async function enqueueOfflineAction(input: {
 export async function getSyncQueue(): Promise<SyncQueueItem[]> {
   try {
     const db = await openDb();
-    const items = await new Promise<SyncQueueItem[]>((resolve, reject) => {
+    const list = await new Promise<SyncQueueItem[]>((resolve, reject) => {
       const tx = db.transaction(STORE_QUEUE, 'readonly');
       const req = tx.objectStore(STORE_QUEUE).getAll();
       req.onsuccess = () => resolve((req.result as SyncQueueItem[]) || []);
       req.onerror = () => reject(req.error);
     });
-    return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   } catch {
     return [];
   }
@@ -209,4 +191,13 @@ export async function removeSyncItem(id: string): Promise<void> {
     tx.onerror = () => reject(tx.error);
   });
   notify();
+}
+
+export async function clearFailedSyncItems(): Promise<void> {
+  const queue = await getSyncQueue();
+  for (const item of queue) {
+    if (item.status === 'FAILED') {
+      await removeSyncItem(item.id);
+    }
+  }
 }

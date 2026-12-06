@@ -16,7 +16,9 @@ frontend/dist/
 .env.local
 .env.production
 
-# Respaldos locales de BD y paquetes ZIP generados
+# Subidas multimedia locales y respaldos de BD
+uploads/
+backend/uploads/
 infra/backups/*.sql
 infra/backups/*.sql.gz
 infraestructura/backups/*.sql

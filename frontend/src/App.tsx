@@ -1,25 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  BarChart3,
-  Calculator,
-  ClipboardList,
+  BadgeCheck,
   CloudOff,
   Download,
-  LogIn,
   LogOut,
-  RefreshCw,
+  MessageCircle,
+  ShieldAlert,
   Sprout,
   Store,
+  Users,
   Wifi,
 } from 'lucide-react';
-import { AuthModal } from './components/AuthModal';
+import { AuthVerifyModal } from './components/AuthVerifyModal';
+import { FraudReportModal } from './components/FraudReportModal';
+import { HarvestDetailModal } from './components/HarvestDetailModal';
 import { OfflineSyncModal } from './components/OfflineSyncModal';
-import { AnalyticsPage } from './pages/AnalyticsPage';
-import { LogisticsPage } from './pages/LogisticsPage';
+import { ProducerProfileModal } from './components/ProducerProfileModal';
+import { DealsPage } from './pages/DealsPage';
 import { MarketplacePage } from './pages/MarketplacePage';
-import { OperationsPage } from './pages/OperationsPage';
+import { ModerationPage } from './pages/ModerationPage';
+import { ProducerDashboardPage } from './pages/ProducerDashboardPage';
+import { ProducersPage } from './pages/ProducersPage';
 import { api, ApiError } from './services/api';
 import {
+  clearFailedSyncItems,
   getCacheCount,
   getSyncQueue,
   removeSyncItem,
@@ -28,551 +32,610 @@ import {
 } from './services/offlineStore';
 import {
   getLastSyncTimestamp,
-  registerServiceWorker,
+  registerAppServiceWorker,
   syncOfflineQueue,
 } from './services/syncEngine';
-import type { Category, District, Market, Product, TokenResponse, UserPublic } from './types/api';
+import type {
+  Category,
+  ContactInquiry,
+  District,
+  HarvestItem,
+  ProducerSummary,
+  SystemOptions,
+  UserMe,
+} from './types/api';
 
-type ActiveTab = 'market' | 'operations' | 'logistics' | 'analytics';
+type AppTab = 'market' | 'producers' | 'farm' | 'deals' | 'moderation';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const STORAGE_TOKEN_KEY = 'papamarket_mantaro_token';
-const STORAGE_USER_KEY = 'papamarket_mantaro_user';
-
-function getInitialTab(): ActiveTab {
-  const param = new URLSearchParams(window.location.search).get('tab');
-  if (param === 'market' || param === 'operations' || param === 'logistics' || param === 'analytics') {
-    return param;
-  }
-  return 'market';
-}
+const TOKEN_STORAGE_KEY = 'agromantaro_auth_token';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>(getInitialTab);
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(STORAGE_TOKEN_KEY));
-  const [user, setUser] = useState<UserPublic | null>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_USER_KEY);
-      return raw ? (JSON.parse(raw) as UserPublic) : null;
-    } catch {
-      return null;
-    }
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_STORAGE_KEY));
+  const [currentUser, setCurrentUser] = useState<UserMe | null>(null);
+  const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (t === 'producers' || t === 'farm' || t === 'deals' || t === 'moderation') return t;
+    return 'market';
   });
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [showSyncModal, setShowSyncModal] = useState(false);
 
+  // Datos principales
   const [districts, setDistricts] = useState<District[]>([]);
-  const [markets, setMarkets] = useState<Market[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [logisticsProduct, setLogisticsProduct] = useState<Product | null>(null);
-  const [refreshTick, setRefreshTick] = useState(0);
+  const [options, setOptions] = useState<SystemOptions | null>(null);
+  const [harvests, setHarvests] = useState<HarvestItem[]>([]);
+  const [producers, setProducers] = useState<ProducerSummary[]>([]);
+  const [myHarvests, setMyHarvests] = useState<HarvestItem[]>([]);
+  const [sentInquiries, setSentInquiries] = useState<ContactInquiry[]>([]);
+  const [receivedInquiries, setReceivedInquiries] = useState<ContactInquiry[]>([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
 
-  // Estado PWA & Offline-First
-  const [isOnline, setIsOnline] = useState<boolean>(() =>
+  // Modales
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | 'verify'>('login');
+  const [selectedHarvest, setSelectedHarvest] = useState<HarvestItem | null>(null);
+  const [selectedProducerId, setSelectedProducerId] = useState<number | null>(null);
+  const [reportTarget, setReportTarget] = useState<{
+    userId: number;
+    userName: string;
+    harvestId?: number | null;
+    harvestTitle?: string | null;
+  } | null>(null);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // PWA & Offline
+  const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [isSyncing, setIsSyncing] = useState(false);
   const [syncQueue, setSyncQueue] = useState<SyncQueueItem[]>([]);
   const [cacheCount, setCacheCount] = useState(0);
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => getLastSyncTimestamp());
-  const [syncBanner, setSyncBanner] = useState<{ type: 'ok' | 'warn'; msg: string } | null>(null);
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(() => getLastSyncTimestamp());
+  const [syncing, setSyncing] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
-  // Instalación PWA en celular
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isStandalone, setIsStandalone] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const nav = navigator as Navigator & { standalone?: boolean };
-    return (
-      window.matchMedia?.('(display-mode: standalone)').matches === true || nav.standalone === true
-    );
-  });
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => setToastMsg(null), 5000);
+  };
 
-  const tokenRef = useRef<string | null>(token);
-  tokenRef.current = token;
-
-  const refreshQueueState = useCallback(async () => {
-    const [q, count] = await Promise.all([getSyncQueue(), getCacheCount()]);
+  const refreshOfflineMetrics = useCallback(async () => {
+    const [q, cnt] = await Promise.all([getSyncQueue(), getCacheCount()]);
     setSyncQueue(q);
-    setCacheCount(count);
-    setLastSyncedAt(getLastSyncTimestamp());
+    setCacheCount(cnt);
+    setLastSyncAt(getLastSyncTimestamp());
   }, []);
 
-  const loadMasterReferences = useCallback(async () => {
-    try {
-      const [d, m, c] = await Promise.all([
-        api.getDistricts(false),
-        api.getMarkets(),
-        api.getCategories(),
-      ]);
-      setDistricts(d);
-      setMarkets(m);
-      setCategories(c);
-    } catch {
-      // Mantiene datos actuales si no hay caché ni conexión aún
-    }
-  }, []);
-
-  const triggerSync = useCallback(
-    async (includeFailed = false) => {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-      setIsSyncing(true);
+  const loadData = useCallback(
+    async (activeToken: string | null) => {
       try {
-        const res = await syncOfflineQueue(tokenRef.current, includeFailed);
-        await api.warmOfflineCache(tokenRef.current);
-        await loadMasterReferences();
-        await refreshQueueState();
-
-        if (res.syncedCount > 0) {
-          setRefreshTick((n) => n + 1);
-          setSyncBanner({
-            type: 'ok',
-            msg: `Conexión restablecida: se sincronizaron ${res.syncedCount} operación(es) guardada(s) sin internet.`,
-          });
-        } else if (res.failedCount > 0) {
-          setSyncBanner({
-            type: 'warn',
-            msg: `Hay ${res.failedCount} operación(es) con conflicto al sincronizar. Toca el indicador de red para revisarlas.`,
-          });
-        }
+        const [dists, cats, opts, harvs, prods] = await Promise.all([
+          api.getDistricts(),
+          api.getCategories(false, activeToken),
+          api.getOptions(),
+          api.getHarvests({}, activeToken),
+          api.getProducers({}, activeToken),
+        ]);
+        setDistricts(dists);
+        setCategories(cats);
+        setOptions(opts);
+        setHarvests(harvs);
+        setProducers(prods);
+      } catch {
+        // Fallback cache ya manejado en api.ts
       } finally {
-        setIsSyncing(false);
+        setLoadingCatalog(false);
       }
+
+      if (activeToken) {
+        try {
+          const me = await api.getMe(activeToken);
+          setCurrentUser(me);
+          const inqPromise = api.getMyInquiries(activeToken);
+          const minePromise =
+            me.role === 'PRODUCER' ? api.getMyHarvests(activeToken) : Promise.resolve([]);
+          const [inqs, mine] = await Promise.all([inqPromise, minePromise]);
+          setSentInquiries(inqs.sent);
+          setReceivedInquiries(inqs.received);
+          setMyHarvests(mine);
+        } catch (err) {
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            localStorage.removeItem(TOKEN_STORAGE_KEY);
+            setToken(null);
+            setCurrentUser(null);
+          }
+        }
+      } else {
+        setCurrentUser(null);
+        setMyHarvests([]);
+        setSentInquiries([]);
+        setReceivedInquiries([]);
+      }
+      refreshOfflineMetrics();
     },
-    [loadMasterReferences, refreshQueueState]
+    [refreshOfflineMetrics]
   );
 
-  // Suscripción a cambios en IndexedDB y carga inicial
-  useEffect(() => {
-    loadMasterReferences();
-    refreshQueueState();
-    const unsub = subscribeOfflineStore(() => {
-      refreshQueueState();
-    });
-    return unsub;
-  }, [loadMasterReferences, refreshQueueState]);
+  const triggerSync = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const res = await syncOfflineQueue(token, false);
+      await refreshOfflineMetrics();
+      if (res.syncedCount > 0) {
+        showToast(`Se publicaron ${res.syncedCount} borrador(es) guardados sin señal.`);
+        await loadData(token);
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }, [token, refreshOfflineMetrics, loadData]);
 
-  // Precalentar caché offline al iniciar en línea
   useEffect(() => {
-    if (isOnline) {
+    loadData(token);
+  }, [token, loadData]);
+
+  // Deep-links para compartir por WhatsApp: ?producer=ID o ?harvest=ID
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const pId = Number(params.get('producer'));
+    const hId = Number(params.get('harvest'));
+    if (pId > 0) {
+      setSelectedProducerId(pId);
+    } else if (hId > 0) {
       api
-        .warmOfflineCache(token)
-        .then(refreshQueueState)
+        .getHarvestDetail(hId, token)
+        .then((h) => setSelectedHarvest(h))
         .catch(() => {});
     }
-  }, [isOnline, token, refreshQueueState]);
+  }, [token]);
 
-  // Escuchar conectividad online/offline, Service Worker e instalación PWA
   useEffect(() => {
-    registerServiceWorker(() => {
-      triggerSync(false);
+    registerAppServiceWorker(() => {
+      triggerSync();
     });
-
-    const handleOnline = () => {
+    const unsub = subscribeOfflineStore(() => {
+      refreshOfflineMetrics();
+    });
+    const onOnline = () => {
       setIsOnline(true);
-      triggerSync(false);
+      triggerSync();
     };
-    const handleOffline = () => {
-      setIsOnline(false);
-      setSyncBanner({
-        type: 'warn',
-        msg: 'Sin conexión a internet. Puedes seguir usando la app; tus cambios se guardarán y sincronizarán automáticamente.',
-      });
-    };
-    const handleBeforeInstall = (e: Event) => {
+    const onOffline = () => setIsOnline(false);
+    const onInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-    const handleInstalled = () => {
-      setDeferredPrompt(null);
-      setIsStandalone(true);
-      setSyncBanner({
-        type: 'ok',
-        msg: 'PapaMarket Mantaro se instaló correctamente en tu dispositivo.',
-      });
+      setInstallPrompt(e as BeforeInstallPromptEvent);
     };
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-    window.addEventListener('appinstalled', handleInstalled);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('beforeinstallprompt', onInstall);
+    refreshOfflineMetrics();
 
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
-      window.removeEventListener('appinstalled', handleInstalled);
+      unsub();
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('beforeinstallprompt', onInstall);
     };
-  }, [triggerSync]);
+  }, [refreshOfflineMetrics, triggerSync]);
 
-  // Auto-ocultar banner informativo tras 7 segundos
-  useEffect(() => {
-    if (!syncBanner) return;
-    const id = window.setTimeout(() => setSyncBanner(null), 7000);
-    return () => window.clearTimeout(id);
-  }, [syncBanner]);
+  const handleOpenAuth = (mode: 'login' | 'register' | 'verify') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  };
 
-  // Restaurar sesión manteniendo perfil en caché offline (solo cerrar sesión ante HTTP 401 real)
-  useEffect(() => {
-    if (!token) {
-      setUser(null);
-      localStorage.removeItem(STORAGE_USER_KEY);
-      return;
+  const handleAuthSuccess = (newToken: string, user: UserMe, stayForKyc = false) => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
+    setToken(newToken);
+    setCurrentUser(user);
+    if (!stayForKyc) {
+      if (user.role === 'PRODUCER') setActiveTab('farm');
+      else if (user.role === 'ADMIN') setActiveTab('moderation');
     }
-    if (!isOnline) return;
-    api
-      .me(token)
-      .then((u) => {
-        setUser(u);
-        localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(u));
-      })
-      .catch((err) => {
-        if (err instanceof ApiError && err.status === 401) {
-          localStorage.removeItem(STORAGE_TOKEN_KEY);
-          localStorage.removeItem(STORAGE_USER_KEY);
-          setToken(null);
-          setUser(null);
-        }
-      });
-  }, [token, isOnline]);
+  };
 
-  const handleAuthSuccess = (auth: TokenResponse) => {
-    localStorage.setItem(STORAGE_TOKEN_KEY, auth.access_token);
-    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(auth.user));
-    setToken(auth.access_token);
-    setUser(auth.user);
-    setShowAuthModal(false);
-    // Si había operaciones pendientes esperando sesión, sincronizar
-    if (navigator.onLine) {
-      window.setTimeout(() => triggerSync(true), 250);
-    }
+  const handleKycCompleted = (verifiedUser: UserMe) => {
+    setCurrentUser(verifiedUser);
+    showToast('¡Identidad verificada (Beta)! Tu sello de confianza ya está activo.');
+    loadData(token);
+    if (verifiedUser.role === 'PRODUCER') setActiveTab('farm');
   };
 
   const handleLogout = () => {
-    localStorage.removeItem(STORAGE_TOKEN_KEY);
-    localStorage.removeItem(STORAGE_USER_KEY);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
     setToken(null);
-    setUser(null);
-  };
-
-  const handleInstallApp = async () => {
-    if (!deferredPrompt) {
-      setShowSyncModal(true);
-      return;
-    }
-    await deferredPrompt.prompt();
-    const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === 'accepted') {
-      setDeferredPrompt(null);
+    setCurrentUser(null);
+    if (activeTab === 'farm' || activeTab === 'deals' || activeTab === 'moderation') {
+      setActiveTab('market');
     }
   };
 
-  const handleJumpToLogistics = (product: Product) => {
-    setLogisticsProduct(product);
-    setActiveTab('logistics');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const res = await installPrompt.userChoice;
+    if (res.outcome === 'accepted') setInstallPrompt(null);
   };
 
-  const switchTab = (tab: ActiveTab) => {
-    setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const pendingCount = syncQueue.length;
+  const pendingSyncCount = syncQueue.filter((q) => q.status === 'PENDING').length;
 
   return (
-    <>
-      <a href="#contenido-principal" className="skip-link">
-        Saltar al contenido principal
+    <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Saltar al contenido
       </a>
 
       <header className="site-header">
         <div className="header-inner">
           <button
             type="button"
-            className="brand-lockup"
-            onClick={() => switchTab('market')}
-            aria-label="Ir al inicio de PapaMarket Mantaro"
+            className="brand-btn"
+            onClick={() => setActiveTab('market')}
           >
             <div className="brand-mark">
-              <Sprout size={20} />
+              <Sprout size={21} />
             </div>
             <div>
-              <div className="brand-title">PapaMarket Mantaro</div>
-              <div className="brand-subtitle">Valle del Mantaro · PEN / kg</div>
+              <strong>AgroMantaro</strong>
+              <span>Mercado Directo Verificado</span>
             </div>
           </button>
 
-          {/* Navegación de escritorio */}
-          <nav className="main-nav desktop-nav" aria-label="Módulos del sistema">
+          <nav className="desktop-nav" aria-label="Navegación principal">
             <button
               type="button"
-              id="nav-market"
-              className={`nav-btn ${activeTab === 'market' ? 'active' : ''}`}
-              onClick={() => switchTab('market')}
+              className={`nav-link ${activeTab === 'market' ? 'active' : ''}`}
+              onClick={() => setActiveTab('market')}
             >
-              <Store size={16} />
-              Mercado
+              <Store size={16} /> Cosechas
             </button>
             <button
               type="button"
-              id="nav-operations"
-              className={`nav-btn ${activeTab === 'operations' ? 'active' : ''}`}
-              onClick={() => switchTab('operations')}
+              className={`nav-link ${activeTab === 'producers' ? 'active' : ''}`}
+              onClick={() => setActiveTab('producers')}
             >
-              <ClipboardList size={16} />
-              Inventarios y Pedidos
+              <Users size={16} /> Productores
             </button>
-            <button
-              type="button"
-              id="nav-logistics"
-              className={`nav-btn ${activeTab === 'logistics' ? 'active' : ''}`}
-              onClick={() => switchTab('logistics')}
-            >
-              <Calculator size={16} />
-              Logística
-            </button>
-            <button
-              type="button"
-              id="nav-analytics"
-              className={`nav-btn ${activeTab === 'analytics' ? 'active' : ''}`}
-              onClick={() => switchTab('analytics')}
-            >
-              <BarChart3 size={16} />
-              Analítica
-            </button>
-          </nav>
-
-          <div className="header-actions">
-            {/* Indicador interactivo de estado Offline / Sincronización */}
-            <button
-              type="button"
-              id="btn-sync-status"
-              className={`sync-pill ${
-                isSyncing ? 'sync-pill-syncing' : isOnline ? 'sync-pill-online' : 'sync-pill-offline'
-              }`}
-              onClick={() => setShowSyncModal(true)}
-              title="Ver estado de conexión, cola offline e instalación en celular"
-            >
-              {isSyncing ? (
-                <RefreshCw size={14} className="spin" />
-              ) : isOnline ? (
-                <Wifi size={14} />
-              ) : (
-                <CloudOff size={14} />
-              )}
-              <span className="sync-pill-text">
-                {isSyncing ? 'Sincronizando' : isOnline ? 'En línea' : 'Sin conexión'}
-              </span>
-              {pendingCount > 0 && <span className="sync-badge">{pendingCount}</span>}
-            </button>
-
-            {/* Botón rápido de instalar en celular (si aún no está instalada) */}
-            {!isStandalone && deferredPrompt && (
+            {currentUser?.role === 'PRODUCER' && (
               <button
                 type="button"
-                id="btn-install-pwa"
-                className="btn btn-accent btn-sm hide-xs"
-                onClick={handleInstallApp}
+                className={`nav-link ${activeTab === 'farm' ? 'active' : ''}`}
+                onClick={() => setActiveTab('farm')}
               >
-                <Download size={15} />
-                Instalar app
+                <Sprout size={16} /> Mi Chacra
+              </button>
+            )}
+            {currentUser && currentUser.role !== 'ADMIN' && (
+              <button
+                type="button"
+                className={`nav-link ${activeTab === 'deals' ? 'active' : ''}`}
+                onClick={() => setActiveTab('deals')}
+              >
+                <MessageCircle size={16} /> Negociaciones ({sentInquiries.length})
+              </button>
+            )}
+            {currentUser?.role === 'ADMIN' && (
+              <button
+                type="button"
+                className={`nav-link ${activeTab === 'moderation' ? 'active' : ''}`}
+                onClick={() => setActiveTab('moderation')}
+              >
+                <ShieldAlert size={16} /> Moderación
+                {currentUser.open_reports_count > 0 && (
+                  <span className="nav-badge">{currentUser.open_reports_count}</span>
+                )}
+              </button>
+            )}
+          </nav>
+
+          <div className="header-right">
+            <button
+              type="button"
+              className={`status-pill ${isOnline ? 'online' : 'offline'}`}
+              onClick={() => setSyncModalOpen(true)}
+              title="Estado de conexión y borradores offline"
+            >
+              {isOnline ? <Wifi size={14} /> : <CloudOff size={14} />}
+              <span>{isOnline ? 'En línea' : 'Sin señal'}</span>
+              {pendingSyncCount > 0 && <strong className="pill-count">{pendingSyncCount}</strong>}
+            </button>
+
+            {installPrompt && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={handleInstallPwa}>
+                <Download size={15} /> Instalar app
               </button>
             )}
 
-            {user ? (
-              <>
-                <div className="user-chip hide-sm">
-                  <span style={{ fontWeight: 600 }}>{user.full_name.split(' ')[0]}</span>
-                  <span className="role-tag">{user.role}</span>
+            {currentUser ? (
+              <div className="user-header-chip">
+                <div className="user-header-text">
+                  <strong>{currentUser.full_name.split(' ')[0]}</strong>
+                  <span>
+                    {currentUser.verification_status === 'VERIFIED_BETA' ? (
+                      <>
+                        <BadgeCheck size={13} className="verified-icon" /> Verificado
+                      </>
+                    ) : currentUser.verification_status === 'PENDING' ? (
+                      'Falta DNI/Rostro'
+                    ) : (
+                      currentUser.verification_status
+                    )}
+                  </span>
                 </div>
+                {currentUser.verification_status === 'PENDING' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => handleOpenAuth('verify')}
+                  >
+                    Verificar DNI
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="icon-btn"
                   onClick={handleLogout}
                   title="Cerrar sesión"
                   aria-label="Cerrar sesión"
                 >
-                  <LogOut size={16} />
-                  <span className="hide-xs">Salir</span>
+                  <LogOut size={17} />
                 </button>
-              </>
+              </div>
             ) : (
-              <button
-                type="button"
-                id="btn-open-auth"
-                className="btn btn-primary btn-sm"
-                onClick={() => setShowAuthModal(true)}
-              >
-                <LogIn size={16} />
-                <span>Ingresar</span>
-              </button>
+              <div className="row-gap-sm">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => handleOpenAuth('login')}
+                >
+                  Ingresar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => handleOpenAuth('register')}
+                >
+                  Registrarme
+                </button>
+              </div>
             )}
           </div>
         </div>
       </header>
 
-      {/* Banner persistente cuando está sin conexión o cuando termina una sincronización */}
-      {(!isOnline || syncBanner) && (
-        <div className="status-strip-wrap">
-          <div
-            className={`status-strip ${
-              !isOnline || syncBanner?.type === 'warn' ? 'status-strip-warn' : 'status-strip-ok'
-            }`}
-            role="status"
+      {currentUser?.verification_status === 'PENDING' && (
+        <div className="top-action-banner warn">
+          <span>
+            Tu cuenta fue creada, pero falta subir foto de tu DNI y completar el Face Scan (Beta) para
+            desbloquear WhatsApp y publicar cosechas.
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => handleOpenAuth('verify')}
           >
-            <span>
-              {syncBanner
-                ? syncBanner.msg
-                : `Modo sin conexión activo. ${
-                    pendingCount > 0
-                      ? `Tienes ${pendingCount} operación(es) lista(s) para sincronizar al volver la señal.`
-                      : 'Catálogo, rutas y calculadora logística disponibles localmente.'
-                  }`}
-            </span>
-            <button
-              type="button"
-              className="status-strip-btn"
-              onClick={() => setShowSyncModal(true)}
-            >
-              Ver detalles
-            </button>
-          </div>
+            Completar verificación ahora
+          </button>
         </div>
       )}
 
-      <main id="contenido-principal" className="page-shell">
+      {currentUser?.verification_status === 'SUSPENDED' && (
+        <div className="top-action-banner danger">
+          <span>
+            <strong>Cuenta suspendida temporalmente:</strong>{' '}
+            {currentUser.suspension_reason || 'En revisión por denuncias de fraude.'}
+          </span>
+        </div>
+      )}
+
+      {toastMsg && (
+        <div className="toast-floating" role="status">
+          {toastMsg}
+        </div>
+      )}
+
+      <main id="main-content" className="app-main">
         {activeTab === 'market' && (
           <MarketplacePage
-            key={`mkt-${refreshTick}`}
-            districts={districts}
-            markets={markets}
+            harvests={harvests}
             categories={categories}
-            user={user}
-            token={token}
-            onRequireAuth={() => setShowAuthModal(true)}
-            onGoToLogistics={handleJumpToLogistics}
-            onOrderCreated={() => {
-              refreshQueueState();
-            }}
+            districts={districts}
+            currentUser={currentUser}
+            loading={loadingCatalog}
+            onSelectHarvest={(h) => setSelectedHarvest(h)}
+            onSelectProducer={(pid) => setSelectedProducerId(pid)}
+            onRequireAuth={handleOpenAuth}
+            onGoToProducerDashboard={() => setActiveTab('farm')}
           />
         )}
 
-        {activeTab === 'operations' && (
-          <OperationsPage
-            key={`ops-${refreshTick}`}
-            user={user}
-            token={token}
+        {activeTab === 'producers' && (
+          <ProducersPage
+            producers={producers}
             districts={districts}
+            loading={loadingCatalog}
+            onSelectProducer={(pid) => setSelectedProducerId(pid)}
+            onRequireRegisterProducer={() => handleOpenAuth('register')}
+          />
+        )}
+
+        {activeTab === 'farm' && currentUser && token && (
+          <ProducerDashboardPage
+            currentUser={currentUser}
+            token={token}
             categories={categories}
-            onRequireAuth={() => setShowAuthModal(true)}
-            onDataChanged={() => {
-              refreshQueueState();
-              setRefreshTick((n) => n + 1);
-            }}
-          />
-        )}
-
-        {activeTab === 'logistics' && (
-          <LogisticsPage
             districts={districts}
-            markets={markets}
-            token={token}
-            preselectedProduct={logisticsProduct}
+            options={options}
+            myHarvests={myHarvests}
+            receivedInquiries={receivedInquiries}
+            onRefreshAll={() => loadData(token)}
+            onUserUpdated={(u) => setCurrentUser(u)}
+            onRequireVerify={() => handleOpenAuth('verify')}
           />
         )}
 
-        {activeTab === 'analytics' && <AnalyticsPage key={`ana-${refreshTick}`} user={user} token={token} />}
+        {activeTab === 'deals' && currentUser && token && (
+          <DealsPage
+            sentInquiries={sentInquiries}
+            token={token}
+            onRefresh={() => loadData(token)}
+            onSelectProducer={(pid) => setSelectedProducerId(pid)}
+            onOpenReport={(producerId, producerName, harvestId, harvestTitle) =>
+              setReportTarget({
+                userId: producerId,
+                userName: producerName,
+                harvestId,
+                harvestTitle,
+              })
+            }
+          />
+        )}
+
+        {activeTab === 'moderation' && currentUser?.role === 'ADMIN' && token && (
+          <ModerationPage
+            token={token}
+            categories={categories}
+            onRefreshGlobal={() => loadData(token)}
+          />
+        )}
       </main>
 
-      <footer className="site-footer">
-        <div className="footer-inner">
-          <div>
-            <strong>PapaMarket Mantaro</strong> — Reto Agroconecta Mantaro · Track 2: Integración de Sistemas
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <span>Valle del Mantaro, Junín · PEN / kg · America/Lima · Ley N° 29733</span>
-            {!isStandalone && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleInstallApp}
-              >
-                <Download size={14} />
-                Instalar en celular
-              </button>
-            )}
-          </div>
-        </div>
-      </footer>
-
-      {/* Barra de navegación inferior fija para celulares (Mobile-First) */}
       <nav className="mobile-bottom-nav" aria-label="Navegación móvil">
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'market' ? 'active' : ''}`}
-          onClick={() => switchTab('market')}
+          className={activeTab === 'market' ? 'active' : ''}
+          onClick={() => setActiveTab('market')}
         >
-          <Store size={20} />
-          <span>Mercado</span>
+          <Store size={19} />
+          <span>Cosechas</span>
         </button>
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'operations' ? 'active' : ''}`}
-          onClick={() => switchTab('operations')}
+          className={activeTab === 'producers' ? 'active' : ''}
+          onClick={() => setActiveTab('producers')}
         >
-          <ClipboardList size={20} />
-          <span>Pedidos</span>
+          <Users size={19} />
+          <span>Productores</span>
         </button>
-        <button
-          type="button"
-          className={`mobile-nav-item ${activeTab === 'logistics' ? 'active' : ''}`}
-          onClick={() => switchTab('logistics')}
-        >
-          <Calculator size={20} />
-          <span>Fletes</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-item ${activeTab === 'analytics' ? 'active' : ''}`}
-          onClick={() => switchTab('analytics')}
-        >
-          <BarChart3 size={20} />
-          <span>Demanda</span>
-        </button>
+        {currentUser?.role === 'PRODUCER' && (
+          <button
+            type="button"
+            className={activeTab === 'farm' ? 'active' : ''}
+            onClick={() => setActiveTab('farm')}
+          >
+            <Sprout size={19} />
+            <span>Mi Chacra</span>
+          </button>
+        )}
+        {currentUser && currentUser.role !== 'ADMIN' && (
+          <button
+            type="button"
+            className={activeTab === 'deals' ? 'active' : ''}
+            onClick={() => setActiveTab('deals')}
+          >
+            <MessageCircle size={19} />
+            <span>Pedidos</span>
+          </button>
+        )}
+        {currentUser?.role === 'ADMIN' && (
+          <button
+            type="button"
+            className={activeTab === 'moderation' ? 'active' : ''}
+            onClick={() => setActiveTab('moderation')}
+          >
+            <ShieldAlert size={19} />
+            <span>Moderar</span>
+          </button>
+        )}
       </nav>
 
-      {showAuthModal && (
-        <AuthModal
-          districts={districts}
-          onClose={() => setShowAuthModal(false)}
-          onSuccess={handleAuthSuccess}
+      <AuthVerifyModal
+        isOpen={authModalOpen}
+        initialMode={authModalMode}
+        districts={districts}
+        pendingUser={currentUser}
+        pendingToken={token}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={handleAuthSuccess}
+        onKycCompleted={handleKycCompleted}
+      />
+
+      <HarvestDetailModal
+        harvest={selectedHarvest}
+        currentUser={currentUser}
+        token={token}
+        onClose={() => setSelectedHarvest(null)}
+        onOpenProducer={(pid) => {
+          setSelectedHarvest(null);
+          setSelectedProducerId(pid);
+        }}
+        onRequireAuth={(mode) => {
+          setSelectedHarvest(null);
+          handleOpenAuth(mode);
+        }}
+        onOpenReport={(producerId, producerName, harvestId, harvestTitle) =>
+          setReportTarget({ userId: producerId, userName: producerName, harvestId, harvestTitle })
+        }
+        onInquiryCreated={() => {
+          loadData(token);
+        }}
+      />
+
+      <ProducerProfileModal
+        producerId={selectedProducerId}
+        currentUser={currentUser}
+        token={token}
+        onClose={() => setSelectedProducerId(null)}
+        onSelectHarvest={(h) => {
+          setSelectedProducerId(null);
+          setSelectedHarvest(h);
+        }}
+        onRequireAuth={(mode) => {
+          setSelectedProducerId(null);
+          handleOpenAuth(mode);
+        }}
+        onOpenReport={(producerId, producerName) =>
+          setReportTarget({ userId: producerId, userName: producerName })
+        }
+      />
+
+      {token && reportTarget && (
+        <FraudReportModal
+          isOpen
+          token={token}
+          reportedUserId={reportTarget.userId}
+          reportedUserName={reportTarget.userName}
+          harvestId={reportTarget.harvestId}
+          harvestTitle={reportTarget.harvestTitle}
+          onClose={() => setReportTarget(null)}
+          onSubmitted={(autoSuspended) => {
+            showToast(
+              autoSuspended
+                ? 'Denuncia registrada. La cuenta fue suspendida preventivamente para revisión.'
+                : 'Denuncia enviada al equipo de Moderación.'
+            );
+            loadData(token);
+          }}
         />
       )}
 
-      {showSyncModal && (
-        <OfflineSyncModal
-          isOnline={isOnline}
-          isSyncing={isSyncing}
-          queue={syncQueue}
-          cacheCount={cacheCount}
-          lastSyncedAt={lastSyncedAt}
-          canInstallNative={Boolean(deferredPrompt)}
-          isStandalone={isStandalone}
-          isSecureContext={typeof window !== 'undefined' ? window.isSecureContext : false}
-          onSyncNow={(includeFailed) => triggerSync(includeFailed)}
-          onRemoveItem={async (id) => {
-            await removeSyncItem(id);
-            await refreshQueueState();
-          }}
-          onInstallApp={handleInstallApp}
-          onClose={() => setShowSyncModal(false)}
-        />
-      )}
-    </>
+      <OfflineSyncModal
+        isOpen={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        isOnline={isOnline}
+        queue={syncQueue}
+        cacheCount={cacheCount}
+        lastSyncAt={lastSyncAt}
+        syncing={syncing}
+        onSyncNow={triggerSync}
+        onRemoveItem={(id) => removeSyncItem(id)}
+        onClearFailed={() => clearFailedSyncItems()}
+      />
+    </div>
   );
 }
 

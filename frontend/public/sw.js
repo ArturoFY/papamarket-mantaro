@@ -1,6 +1,6 @@
-/* PapaMarket Mantaro — Service Worker Offline-First (PWA) */
-const STATIC_CACHE = 'papamarket-static-v3';
-const RUNTIME_CACHE = 'papamarket-runtime-v3';
+/* AgroMantaro — Service Worker Offline-First (PWA) */
+const STATIC_CACHE = 'agromantaro-static-v1';
+const RUNTIME_CACHE = 'agromantaro-runtime-v1';
 
 const PRECACHE_URLS = [
   '/',
@@ -11,12 +11,6 @@ const PRECACHE_URLS = [
   '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon.png',
   '/images/mantaro-hero.jpg',
-  '/images/papa-yungay.jpg',
-  '/images/papa-canchan.jpg',
-  '/images/papa-amarilla.jpg',
-  '/images/papa-nativa.jpg',
-  '/images/papa-peruanita.jpg',
-  '/images/papa-perricholi.jpg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -56,7 +50,7 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('sync', (event) => {
-  if (event.tag === 'papamarket-sync-queue') {
+  if (event.tag === 'agromantaro-sync-queue') {
     event.waitUntil(
       self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then((clients) => {
         clients.forEach((client) => client.postMessage({ type: 'TRIGGER_OFFLINE_SYNC' }));

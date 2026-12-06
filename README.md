@@ -1,108 +1,83 @@
-# PapaMarket Mantaro
+# AgroMantaro — Marketplace Agrícola Verificado (Valle del Mantaro)
 
-**Plataforma web y móvil (PWA Offline-First) especializada en la comercialización inteligente, control de inventarios ACID, trazabilidad, cálculo logístico y pronóstico de demanda de PAPA del Valle del Mantaro (Junín, Perú).**
+Plataforma web + PWA responsiva e instalable para conectar directamente a **productores agrícolas del Valle del Mantaro** con **consumidores y compradores reales**, eliminando intermediarios y reduciendo el riesgo de estafas mediante verificación de identidad con **DNI y Face Scan (Beta)**.
 
-- **Evento:** III Hackathon en Ingeniería de Sistemas y Computación 2026 — Universidad Peruana Los Andes (UPLA)
-- **Track:** Track 2 — Integración de Sistemas (Ciclos V al VII · Nivel 2)
-- **Reto:** Agroconecta Mantaro (enfoque especializado en cadena comercial de la papa)
-- **Nombre del equipo:** `[COMPLETAR NOMBRE DEL EQUIPO]`
-- **Moneda / Unidad / Zona horaria:** Soles peruanos (`PEN`, `S/`) · Kilogramo (`kg`) y sacos estándar de `50 kg` · `America/Lima` (UTC-5)
+> **Nota de historial Git:** La versión académica anterior (*PapaMarket Mantaro — III Hackathon UPLA 2026 Track 2*) quedó archivada intacta en la etiqueta `hackathon-upla-2026` y la rama `archive/hackathon-upla-2026`.
 
 ---
 
-## Equipo del Proyecto (5 Integrantes)
+## Características Principales (Producción Viable)
 
-| Rol | Integrante | Responsabilidad principal |
-|---|---|---|
-| **Product Owner (PO)** | **Frank Matias Urcuhuaranga** | Diagnóstico del problema papero, objetivos, alcance, usuarios beneficiarios, ética, impacto y sustentación. |
-| **Scrum Master** | **Jefferson Paredes Yauri** | Planificación ágil, tablero Kanban, gestión de riesgos, modelo relacional 3FN, consultas SQL y modelos cuantitativos. |
-| **Backend** | **Diego Flores Yupanqui** | Arquitectura FastAPI, seguridad JWT/RBAC, transacciones ACID, integración externa (Open-Meteo + OSRM) y despliegue. |
-| **Frontend** | **`[COMPLETAR NOMBRE — Frontend y UX/UI]`** | Interfaz responsiva móvil, PWA instalable, modo offline IndexedDB + auto-sync, accesibilidad y mapa Leaflet. |
-| **Pruebas (QA)** | **`[COMPLETAR NOMBRE — Pruebas QA e Infraestructura]`** | Matriz de pruebas CP01–CP12, pruebas E2E móvil/offline, evidencias de conectividad, seguridad y manuales. |
+1. **Cero datos de prueba precargados:**
+   - Al iniciar por primera vez solo existen los **16 distritos reales del Valle del Mantaro**, **7 categorías agrícolas oficiales** y, opcionalmente, el **Moderador/Admin** configurado en `.env`.
+   - No existen usuarios demo ni cosechas ficticias.
 
-Ver detalle de contribuciones verificables en [`aportes_integrantes.md`](aportes_integrantes.md).
+2. **Verificación automática DNI + Face Scan (Beta) para Productores y Consumidores:**
+   - **DNI único (8 dígitos)** y **WhatsApp peruano único (`+51 9XXXXXXXX`)** con restricción `UNIQUE` en PostgreSQL para frenar multicuentas.
+   - Captura de fotografía del **DNI (anverso)** + **Face Scan (Beta)** en vivo en navegador (`getUserMedia` + reto rápido de movimiento + detección facial) con respaldo automático para cámara móvil cuando no hay HTTPS.
+   - **Privacidad (Ley N° 29733):** Todas las imágenes se re-codifican en el servidor limpiando metadatos EXIF. Las fotos de DNI y selfie se almacenan en carpeta privada (`private_kyc/`) inaccesible desde Nginx; solo el Moderador autenticado puede auditarlas ante una denuncia.
 
----
+3. **Categorías variadas e híbridas:**
+   - Inicia con 7 categorías base (*Tubérculos y Raíces*, *Hortalizas y Verduras*, *Granos y Legumbres*, *Frutas*, *Hierbas Aromáticas*, *Lácteos y Derivados*, *Huevos, Miel y Otros*).
+   - Los **productores verificados** pueden crear nuevas categorías desde el formulario de cosecha (con deduplicación automática por `slug`) y el **Admin** puede promoverlas a oficiales, editarlas o desactivarlas.
 
-## Funcionalidades Implementadas (15/15 Entregables · 11 Competencias)
+4. **Perfil público del productor y catálogo con bloqueo anti-fraude:**
+   - Perfil completo: nombre de chacra, comunidad campesina, RUC opcional, años de experiencia, hectáreas, galería de fotos de parcela, ubicación interactiva en mapa **OpenStreetMap / Leaflet**, modalidades de entrega (*Recojo en chacra*, *Entrega en mercado*, *Envío coordinado*) y medios de pago (*Efectivo*, *Yape*, *Plin*, *Transferencia*).
+   - El catálogo de precios es público, pero **el número de WhatsApp y llamada directa permanecen bloqueados** hasta que el comprador inicie sesión como usuario verificado.
 
-1. **Catálogo Especializado de Papa (`OE01`):** 6 variedades reales del Valle del Mantaro (*Papa Blanca Yungay, Papa Rosada Canchan, Papa Amarilla Tumbay, Papa Nativa Huayro Rojo, Papa Nativa Peruanita y Papa Blanca Perricholi*) con precio `S//kg`, precio por saco `50 kg`, filtros por distrito/calibre y alertas de stock bajo.
-2. **Inventarios ACID, Kardex, Transporte y Trazabilidad (`OE02`):** Lotes físicos (`PAPA-XXX-YYYY-NNN`), bloqueo anti-sobreventa (`409 Conflict`), devolución automática al cancelar, Kardex inmutable, placa/guía de transporte y consulta completa de trazabilidad por lote (`/api/v1/inventory/trace/{lot_code}`).
-3. **Modelos Matemáticos Integrados (`OE03 / CE01N2`):**
-   - **Punto de Reposición:** $PR = (D \times L) + SS$ con comparación de 3 escenarios (Base, Menor demanda -30%, Retraso +2 días) y cálculo de sacos a reponer.
-   - **Costos Logísticos y Rentabilidad:** Combustible ajustado por dificultad vial andina, peajes, chofer, empaque/estiba, merma económica, utilidad neta, ROI, **Precio y Volumen de Equilibrio**, sensibilidad `-15%` a `+15%` y **Comparador Multi-Mercado** (Huancayo, Chupaca, Concepción, Jauja, Tarma, Santa Anita Lima).
-4. **Integración de Servicios Externos Reales (`Entregable #14 / CP12`):**
-   - **Open-Meteo API** (`api.open-meteo.com`): clima agrícola en tiempo real y alertas de helada/lluvia por distrito papero.
-   - **Leaflet + OpenStreetMap + OSRM** (`router.project-osrm.org`): mapa interactivo de distritos paperos y trazado de rutas viales reales con respaldo offline.
-5. **Analítica Comercial y Estimación de Demanda (`OE04 / CG05N2`):** Dashboard con alertas de stock bajo, calidad de datos, exportación CSV y pronóstico comparando **WMA-3**, **Holt Doble Exponencial** y **Regresión Lineal Estacional** (`MAE`, `RMSE`, `MAPE` + banda de confianza 90%).
-6. **PWA Instalable en Celular + Modo Sin Conexión (`CG04N2`):** Navegación inferior móvil táctil, Service Worker, caché local en IndexedDB, cálculo matemático local sin señal y **cola FIFO de sincronización automática** al reconectar.
+5. **Negociación por WhatsApp, reputación y anti-fraude:**
+   - Registro previo de **Intención de Compra** (cantidad, oferta, entrega, pago) que genera enlace `https://wa.me/51...` con mensaje prellenado y enlace `tel:`.
+   - Descuento automático de stock cuando el productor marca el trato como **Completado**.
+   - **Reseñas verificadas (1–5 estrellas)** vinculadas a intenciones reales.
+   - **Reportar estafa/fraude:** Al acumularse **3 denuncias únicas abiertas**, la cuenta denunciada pasa automáticamente a estado `SUSPENDED` y sus publicaciones se ocultan hasta revisión del Moderador.
 
----
-
-## Estructura del Repositorio (Guía Track 2 — Sección 7.2)
-
-```text
-papamarket-mantaro/
-├── frontend/                          # React + TypeScript + Vite + Leaflet + PWA Offline-First
-├── backend/                           # FastAPI + SQLAlchemy 2.0 + Open-Meteo/OSRM + Pytest
-├── database/                          # schema.sql (PostgreSQL 3FN), consultas_analiticas.sql, diccionario
-├── documentacion/                     # 9 informes técnicos cubriendo las 11 competencias e Instrumento 4
-├── infraestructura/                   # Scripts VPS, Caddy HTTPS, backups, UFW y empaquetador ZIP
-├── pruebas/                           # Matriz formal CP01–CP12 ejecutada y evidencias de QA
-├── evidencias/                        # Capturas reales (escritorio, celular PWA, offline/sync, mapa, PR)
-├── presentacion/                      # 05_Presentacion.pptx + guion de demostración ante el jurado
-├── docker-compose.yml                 # Orquestación PostgreSQL 16 + FastAPI + Nginx (+ Caddy TLS)
-├── README.md                          # Guía de instalación y ejecución
-├── declaracion_herramientas_IA.md     # Declaración formal (Bases Art. 10 y 11)
-├── aportes_integrantes.md             # Aportes y bitácora por integrante (Instrumento 4)
-├── Enlace_Repositorio_GitHub.txt      # URL oficial del repositorio
-└── .env.example                       # Variables de entorno sin secretos
-```
+6. **PWA móvil y modo Offline para la chacra:**
+   - Caché local en IndexedDB para consultar catálogo sin señal y guardar borradores de cosechas offline que se sincronizan automáticamente al volver a tener internet.
 
 ---
 
-## Instrucciones de Instalación y Ejecución
+## Arquitectura Técnica
 
-### Opción 1: Ejecución Local Rápida (Desarrollo / Laboratorio)
+- **Backend:** FastAPI + SQLAlchemy 2.0 + Pillow + PostgreSQL 16 (o SQLite para desarrollo local).
+- **Frontend:** React 19 + TypeScript + Vite + Leaflet + Service Worker PWA + IndexedDB.
+- **Almacenamiento persistente:** Volumen Docker `uploads_data` (`/app/uploads/public` y `/app/uploads/private_kyc`).
 
-#### 1. Backend (FastAPI — Puerto `8000`)
+---
+
+## Despliegue en VPS Ubuntu (`45.94.66.201:8090`)
+
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-Documentación interactiva Swagger/OpenAPI: `http://localhost:8000/docs`
-
-#### 2. Frontend PWA (React + Vite — Puerto `5173`)
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Aplicación web y móvil local: `http://localhost:5173`
-
-#### 3. Ejecutar Suite Oficial de Pruebas (`CP01–CP12`, 20 tests)
-```bash
-cd backend
-.venv/bin/pytest -v
-```
-
-### Opción 2: Despliegue en Producción VPS con Docker Compose
-```bash
-cp .env.example .env
-# Configurar POSTGRES_PASSWORD, JWT_SECRET_KEY (openssl rand -hex 32), BIND_IP y HTTP_PORT
-chmod +x infraestructura/*.sh
+git clone https://github.com/ArturoFY/papamarket-mantaro.git
+cd papamarket-mantaro
+cp .env.example .env && chmod 600 .env
+# Edita .env con:
+# - POSTGRES_PASSWORD seguro
+# - JWT_SECRET_KEY generado con: openssl rand -hex 32
+# - ADMIN_EMAIL y ADMIN_PASSWORD fuertes
+# - BIND_IP=45.94.66.201 y HTTP_PORT=8090
 ./infraestructura/deploy-vps.sh
 ```
 
+> **Importante sobre cámara en vivo e instalación PWA móvil:**  
+> En `http://45.94.66.201:8090` (HTTP plano por IP), los navegadores restringen `getUserMedia` e instalación PWA nativa, por lo que Face Scan Beta activará automáticamente el botón de cámara nativa del celular (`MOBILE_CAMERA_FALLBACK`). Al apuntar un dominio real con HTTPS mediante `./infraestructura/deploy-vps.sh --tls` (Caddy) o Certbot en Nginx/Apache, se habilitan de inmediato la cámara en vivo e instalación PWA en Android/iOS.
+
 ---
 
-## Cuentas de Demostración (Evaluación del Jurado)
+## Desarrollo Local y Pruebas
 
-| Rol | Correo electrónico | Contraseña |
-|---|---|---|
-| **Productor Papero** | `productor@papamarket.pe` | `Mantaro2026!` |
-| **Comprador Mayorista** | `comprador@papamarket.pe` | `Mantaro2026!` |
-| **Administrador** | `admin@papamarket.pe` | `AdminMantaro2026!` |
+### Backend
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pytest -v
+.venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+### Frontend
+```bash
+cd frontend
+npm install
+npm run build
+npm run dev
+```

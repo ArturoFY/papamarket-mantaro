@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Script de despliegue idempotente para PapaMarket Mantaro en VPS Ubuntu (CES03N2)
+# Script de despliegue idempotente para AgroMantaro en VPS Ubuntu
 # Uso: ./infraestructura/deploy-vps.sh [--tls]
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 if [[ ! -f .env ]]; then
-  echo "[ERROR] No existe archivo .env. Copie .env.example a .env y configure contraseñas y JWT_SECRET_KEY."
+  echo "[ERROR] No existe archivo .env. Copia .env.example a .env y configura contraseñas y JWT_SECRET_KEY."
   exit 1
 fi
 
@@ -24,7 +24,7 @@ if [[ "${1:-}" == "--tls" ]]; then
   echo "[3/4] Levantando pila completa con Caddy HTTPS (puertos 80/443)..."
   docker compose --profile tls up -d --remove-orphans
 else
-  echo "[3/4] Levantando pila estándar PapaMarket (PostgreSQL + Backend + Frontend)..."
+  echo "[3/4] Levantando pila estándar AgroMantaro (PostgreSQL + Backend + Frontend)..."
   docker compose up -d --remove-orphans
 fi
 
@@ -32,4 +32,4 @@ echo "[4/4] Verificando salud de los contenedores..."
 sleep 6
 docker compose ps
 docker compose exec -T backend curl -fsS http://127.0.0.1:8000/api/v1/health && echo ""
-echo "[OK] Despliegue de PapaMarket Mantaro finalizado."
+echo "[OK] Despliegue de AgroMantaro finalizado."

@@ -17,7 +17,9 @@ COPY app ./app
 COPY alembic.ini .
 COPY alembic ./alembic
 
-RUN useradd -m -u 1001 agromarket && chown -R agromarket:agromarket /app
+RUN mkdir -p /app/uploads/public /app/uploads/private_kyc \
+    && useradd -m -u 1001 agromarket \
+    && chown -R agromarket:agromarket /app
 USER agromarket
 
 EXPOSE 8000

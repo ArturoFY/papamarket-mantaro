@@ -78,7 +78,7 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ):
-    """Obtiene el usuario autenticado actual a partir del encabezado Authorization Bearer."""
+    """Obtiene el usuario autenticado actual. Bloquea cuentas BANNED o inactivas."""
     from app.models.entities import User
 
     if credentials is None or not credentials.credentials:
@@ -95,6 +95,11 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario inactivo o no encontrado.",
         )
+    if user.verification_status == "BANNED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=user.suspension_reason or "Cuenta bloqueada permanentemente por infracciones de seguridad.",
+        )
     return user
 
 
@@ -102,13 +107,36 @@ def get_optional_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ):
-    """Obtiene el usuario actual si se envió token válido; caso contrario retorna None."""
+    """Obtiene el usuario actual si se envió token válido y activo; caso contrario retorna None."""
     if credentials is None or not credentials.credentials:
         return None
     try:
         return get_current_user(credentials=credentials, db=db)
     except HTTPException:
         return None
+
+
+def require_verified_user(current_user=Depends(get_current_user)):
+    """Exige que el usuario haya completado DNI + Face Scan (Beta) o sea ADMIN y no esté suspendido."""
+    if current_user.role == "ADMIN":
+        return current_user
+    if current_user.verification_status == "PENDING":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Debes completar la verificación de identidad con DNI y Face Scan (Beta) antes de continuar.",
+        )
+    if current_user.verification_status in ("SUSPENDED", "BANNED"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=current_user.suspension_reason
+            or "Tu cuenta se encuentra suspendida temporalmente por revisión de seguridad.",
+        )
+    if current_user.verification_status != "VERIFIED_BETA":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cuenta no verificada.",
+        )
+    return current_user
 
 
 def require_roles(*allowed_roles: str) -> Callable:
@@ -125,10 +153,24 @@ def require_roles(*allowed_roles: str) -> Callable:
     return _checker
 
 
+def require_verified_roles(*allowed_roles: str) -> Callable:
+    """Dependencia combinada: usuario verificado (VERIFIED_BETA o ADMIN) y rol autorizado."""
+
+    def _checker(current_user=Depends(require_verified_user)):
+        if current_user.role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Acceso denegado. Se requiere rol: {', '.join(allowed_roles)}.",
+            )
+        return current_user
+
+    return _checker
+
+
 class SimpleRateLimiter:
     """Limitador de tasa por ventana deslizante para mitigación de fuerza bruta (OWASP)."""
 
-    def __init__(self, max_requests: int = 25, window_seconds: int = 60):
+    def __init__(self, max_requests: int = 30, window_seconds: int = 60):
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self._hits: dict[str, deque[float]] = defaultdict(deque)
@@ -149,4 +191,4 @@ class SimpleRateLimiter:
         self._hits.clear()
 
 
-auth_rate_limiter = SimpleRateLimiter(max_requests=30, window_seconds=60)
+auth_rate_limiter = SimpleRateLimiter(max_requests=35, window_seconds=60)
