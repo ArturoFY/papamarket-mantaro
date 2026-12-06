@@ -11,8 +11,8 @@ sudo ufw default allow outgoing
 sudo ufw limit 22/tcp comment 'SSH con proteccion rate-limit'
 sudo ufw allow 80/tcp comment 'HTTP / ACME Let's Encrypt'
 sudo ufw allow 443/tcp comment 'HTTPS TLS'
-# Descomentar solo si despliega sin dominio/Caddy en puerto 8080:
-# sudo ufw allow 8080/tcp comment 'AgroMarket HTTP temporal'
+# Descomentar solo si despliega sin dominio/Caddy en puerto 8090:
+# sudo ufw allow 8090/tcp comment 'AgroMantaro HTTP temporal'
 
 sudo ufw --force enable
 sudo ufw status verbose

@@ -42,6 +42,12 @@ Plataforma web + PWA responsiva e instalable para conectar directamente a **prod
 - **Frontend:** React 19 + TypeScript + Vite + Leaflet + Service Worker PWA + IndexedDB.
 - **Almacenamiento persistente:** Volumen Docker `uploads_data` (`/app/uploads/public` y `/app/uploads/private_kyc`).
 
+## Documentación Técnica (Arquitectura, BD e Infraestructura)
+
+- [04. Diseño del Sistema (UML, Arquitectura, Módulos y ADRs)](documentacion/04_diseno_del_sistema.md)
+- [05. Documentación de Base de Datos (Modelo ER, Normalización 3FN y Diccionario)](documentacion/05_documentacion_base_de_datos.md)
+- [06. Infraestructura Tecnológica (Topología VPS, Docker Compose, Despliegue y Seguridad)](documentacion/06_infraestructura_tecnologica.md)
+
 ---
 
 ## Despliegue en VPS Ubuntu (`45.94.66.201:8090`)
