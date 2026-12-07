@@ -311,16 +311,18 @@ function MainApp() {
     }
   };
 
-  const handleInstallClick = async () => {
-    if (installPrompt) {
-      await installPrompt.prompt();
-      const res = await installPrompt.userChoice;
-      if (res.outcome === 'accepted') {
-        setInstallPrompt(null);
-        showToast('QhatuAgro se está instalando en tu dispositivo.');
-      }
-    } else {
-      setInstallHelpOpen(true);
+  const handleInstallClick = () => {
+    setInstallHelpOpen(true);
+  };
+
+  const handleDirectInstall = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const res = await installPrompt.userChoice;
+    if (res.outcome === 'accepted') {
+      setInstallPrompt(null);
+      setInstallHelpOpen(false);
+      showToast('QhatuAgro se está instalando en tu dispositivo.');
     }
   };
 
@@ -754,25 +756,72 @@ function MainApp() {
             </div>
 
             <div className="stack-form">
-              <div className="alert-info">
-                <Smartphone size={18} />
-                <span>
-                  Asegúrate de abrir QhatuAgro desde el dominio seguro <strong>https://qhatuagro.duckdns.org</strong>.
-                </span>
+              <div
+                className="panel-card"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                  gap: '0.65rem',
+                }}
+              >
+                <img
+                  src="/images/qr-qhatuagro.png"
+                  alt="Código QR para instalar QhatuAgro en tu celular"
+                  style={{
+                    width: 210,
+                    height: 210,
+                    borderRadius: 12,
+                    border: '1px solid var(--border-subtle)',
+                    background: '#ffffff',
+                    padding: 8,
+                  }}
+                />
+                <div>
+                  <strong>Escanea este QR con la cámara de tu celular</strong>
+                  <p className="muted-sm">
+                    Abre <strong>https://qhatuagro.duckdns.org</strong> directo en tu teléfono e
+                    instálala en tu pantalla de inicio.
+                  </p>
+                </div>
+                <div className="row-gap-sm" style={{ justifyContent: 'center' }}>
+                  {installPrompt && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={handleDirectInstall}
+                    >
+                      <Download size={15} /> Instalar en este dispositivo
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      navigator.clipboard?.writeText('https://qhatuagro.duckdns.org');
+                      showToast('Enlace https://qhatuagro.duckdns.org copiado.');
+                    }}
+                  >
+                    <Smartphone size={15} /> Copiar enlace
+                  </button>
+                </div>
               </div>
-              <div className="panel-card">
-                <h4>En Android (Google Chrome / Edge)</h4>
-                <p className="muted-sm">
-                  Toca el menú <strong>⋮</strong> (arriba a la derecha) y elige{' '}
-                  <strong>“Instalar aplicación”</strong> o <strong>“Agregar a la pantalla principal”</strong>.
-                </p>
-              </div>
-              <div className="panel-card">
-                <h4>En iPhone / iPad (Safari)</h4>
-                <p className="muted-sm">
-                  Toca el botón <strong>Compartir</strong> (cuadrado con flecha hacia arriba) y selecciona{' '}
-                  <strong>“Agregar a inicio”</strong>.
-                </p>
+
+              <div className="form-grid-2">
+                <div className="panel-card">
+                  <h4>Android (Chrome / Edge)</h4>
+                  <p className="muted-sm">
+                    Menú <strong>⋮</strong> → <strong>“Instalar aplicación”</strong> o{' '}
+                    <strong>“Agregar a pantalla principal”</strong>.
+                  </p>
+                </div>
+                <div className="panel-card">
+                  <h4>iPhone / iPad (Safari)</h4>
+                  <p className="muted-sm">
+                    Botón <strong>Compartir</strong> → <strong>“Agregar a inicio”</strong>.
+                  </p>
+                </div>
               </div>
             </div>
 
