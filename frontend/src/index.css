@@ -2539,5 +2539,146 @@ textarea:focus {
   }
 }
 
+/* =========================================================================
+   Acción rápida de Accesibilidad (Daltonismo, Alto Contraste, Texto Grande)
+   ========================================================================= */
+.a11y-wrap {
+  position: relative;
+}
+
+.a11y-trigger.a11y-active {
+  border-color: var(--brand-primary);
+  background: var(--brand-soft);
+  color: var(--brand-primary);
+}
+
+.a11y-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 295px;
+  max-width: calc(100vw - 1.5rem);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+  padding: 0.9rem;
+  z-index: 2200;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.a11y-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.a11y-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  cursor: pointer;
+  color: var(--ink-primary);
+}
+
+.a11y-option strong {
+  display: block;
+  font-size: 0.86rem;
+}
+
+.a11y-option span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+}
+
+.a11y-option.active {
+  border-color: var(--brand-primary);
+  background: var(--brand-soft);
+}
+
+.a11y-font-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.2rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+/* Modo Daltonismo (Paleta Okabe-Ito: Azul / Naranja de alta distinción) */
+html.a11y-colorblind {
+  --brand-primary: #005fcc;
+  --brand-hover: #004799;
+  --brand-soft: #e6f0ff;
+  --trust-verified: #005fcc;
+  --trust-soft: #e6f0ff;
+  --danger: #d95f02;
+  --warn: #b45309;
+}
+
+html.a11y-colorblind .btn-whatsapp {
+  background: #005fcc;
+  border-color: #004799;
+}
+
+html.a11y-colorblind .badge,
+html.a11y-colorblind .status-pill {
+  border: 1.5px solid currentColor;
+  font-weight: 700;
+}
+
+/* Modo Alto Contraste */
+html.a11y-high-contrast {
+  --bg-canvas: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --ink-primary: #000000;
+  --ink-secondary: #111827;
+  --ink-muted: #1f2937;
+  --border-subtle: #111827;
+  --border-strong: #000000;
+}
+
+html.a11y-high-contrast a,
+html.a11y-high-contrast button {
+  outline-offset: 2px;
+}
+
+html.a11y-high-contrast :focus-visible {
+  outline: 3px solid #000000 !important;
+}
+
+/* Escala de texto */
+html[data-font-scale='large'] {
+  font-size: 112%;
+}
+
+html[data-font-scale='xlarge'] {
+  font-size: 124%;
+}
+
+/* Reducir animaciones */
+html.a11y-reduce-motion *,
+html.a11y-reduce-motion *::before,
+html.a11y-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+
 
 

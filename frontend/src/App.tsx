@@ -14,6 +14,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
+import { AccessibilityWidget } from './components/AccessibilityWidget';
 import { AuthVerifyModal } from './components/AuthVerifyModal';
 import { FraudReportModal } from './components/FraudReportModal';
 import { HarvestDetailModal } from './components/HarvestDetailModal';
@@ -419,6 +420,8 @@ function MainApp() {
               <span>{isOnline ? 'En línea' : 'Sin señal'}</span>
               {pendingSyncCount > 0 && <strong className="pill-count">{pendingSyncCount}</strong>}
             </button>
+
+            <AccessibilityWidget />
 
             {!isStandalone && (
               <button
