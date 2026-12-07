@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ShieldCheck, Sprout, UserCheck, X } from 'lucide-react';
+import { Camera, ShieldCheck, Sprout, UserCheck, X } from 'lucide-react';
 import { api, ApiError } from '../services/api';
 import type { District, UserMe } from '../types/api';
+import { compressImageFile } from '../utils/imageCompress';
 import { DELIVERY_LABELS, PAYMENT_LABELS } from '../utils/labels';
 import { FaceScanBeta } from './FaceScanBeta';
 
@@ -52,6 +53,7 @@ export function AuthVerifyModal({
   const [bio, setBio] = useState('');
   const [deliveryModes, setDeliveryModes] = useState<string[]>(['RECOJO_CHACRA', 'ENTREGA_MERCADO']);
   const [paymentMethods, setPaymentMethods] = useState<string[]>(['EFECTIVO', 'YAPE', 'PLIN']);
+  const [pendingFarmPhotos, setPendingFarmPhotos] = useState<Array<{ file: File; preview: string }>>([]);
 
   const [activeToken, setActiveToken] = useState<string | null>(pendingToken);
   const [activeUser, setActiveUser] = useState<UserMe | null>(pendingUser);
@@ -82,6 +84,25 @@ export function AuthVerifyModal({
       setter(list.filter((c) => c !== code));
     } else {
       setter([...list, code]);
+    }
+  };
+
+  const handleAddRegistrationPhotos = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setError(null);
+    const remainingSlots = Math.max(0, 5 - pendingFarmPhotos.length);
+    const selected = Array.from(files).slice(0, remainingSlots);
+    const nextItems: Array<{ file: File; preview: string }> = [];
+    for (const f of selected) {
+      try {
+        const compressed = await compressImageFile(f, 1280, 0.82);
+        nextItems.push({ file: compressed, preview: URL.createObjectURL(compressed) });
+      } catch {
+        // Ignorar archivo inválido
+      }
+    }
+    if (nextItems.length > 0) {
+      setPendingFarmPhotos((prev) => [...prev, ...nextItems].slice(0, 5));
     }
   };
 
@@ -134,9 +155,34 @@ export function AuthVerifyModal({
       }
 
       const res = await api.register(payload);
+      let finalUser = res.user;
+
+      if (role === 'PRODUCER' && pendingFarmPhotos.length > 0) {
+        const uploadedUrls: string[] = [];
+        for (const item of pendingFarmPhotos) {
+          try {
+            const up = await api.uploadImage(item.file, res.access_token);
+            uploadedUrls.push(up.url);
+          } catch {
+            // No bloquear registro si una foto falla
+          }
+        }
+        if (uploadedUrls.length > 0) {
+          try {
+            finalUser = await api.updateMyProducerProfile(
+              { farm_photos: uploadedUrls },
+              res.access_token
+            );
+          } catch {
+            // noop
+          }
+        }
+        setPendingFarmPhotos([]);
+      }
+
       setActiveToken(res.access_token);
-      setActiveUser(res.user);
-      onAuthSuccess(res.access_token, res.user, true, true);
+      setActiveUser(finalUser);
+      onAuthSuccess(res.access_token, finalUser, true, true);
       setTab('verify');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Error al registrar la cuenta.');
@@ -447,6 +493,38 @@ export function AuthVerifyModal({
                         </button>
                       ))}
                     </div>
+                  </div>
+                </div>
+
+                <div className="field">
+                  <span>Fotos de tu chacra o productos (opcional — también puedes adjuntarlas después)</span>
+                  <div className="upload-photos-row">
+                    {pendingFarmPhotos.map((item, idx) => (
+                      <div key={item.preview + idx} className="uploaded-thumb-item">
+                        <img src={item.preview} alt={`Foto chacra ${idx + 1}`} />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingFarmPhotos((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          aria-label="Quitar foto"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    {pendingFarmPhotos.length < 5 && (
+                      <label className="add-photo-tile">
+                        <Camera size={18} />
+                        <span>Agregar foto</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={(e) => handleAddRegistrationPhotos(e.target.files)}
+                        />
+                      </label>
+                    )}
                   </div>
                 </div>
               </div>

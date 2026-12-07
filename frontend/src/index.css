@@ -2137,3 +2137,62 @@ textarea:focus {
   overflow: hidden;
 }
 
+.carousel-card.live-card {
+  border-color: #84c59c;
+  background: #f5fbf7;
+}
+
+.card-live-tag {
+  position: absolute;
+  left: 0.55rem;
+  top: 0.55rem;
+  background: var(--brand-primary);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.52rem;
+  border-radius: 999px;
+}
+
+.badge-ref {
+  display: inline-block;
+  width: fit-content;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--trust-verified);
+  background: var(--trust-soft);
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+}
+
+.territorial-info-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.68rem 0.85rem;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.territorial-info-strip svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--brand-primary);
+}
+
+.hero-banner.hero-compact {
+  padding: 1.15rem 1.3rem;
+}
+
+.hero-banner.hero-compact .hero-visual img {
+  height: 185px;
+}
+
+.filters-drawer-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+
