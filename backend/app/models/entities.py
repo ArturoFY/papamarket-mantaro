@@ -175,6 +175,7 @@ class Harvest(Base):
     payment_methods: Mapped[str] = mapped_column(
         String(160), nullable=False, default="EFECTIVO,YAPE,PLIN"
     )
+    features_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     is_negotiable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE", index=True)
     views_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -304,3 +305,13 @@ class AuditLog(Base):
     entity_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     details: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_lima, nullable=False)
+
+
+class SystemSetting(Base):
+    __tablename__ = "system_settings"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    value: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_lima, onupdate=now_lima, nullable=False
+    )

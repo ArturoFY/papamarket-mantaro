@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Ban, CheckCircle2, Eye, KeyRound, Plus, ShieldAlert, Trash2, Users } from 'lucide-react';
+import {
+  Ban,
+  CheckCircle2,
+  Eye,
+  KeyRound,
+  Plus,
+  Settings,
+  ShieldAlert,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { api, ApiError } from '../services/api';
 import type {
   Category,
@@ -17,13 +27,18 @@ interface ModerationPageProps {
 }
 
 export function ModerationPage({ token, categories, onRefreshGlobal }: ModerationPageProps) {
-  const [subTab, setSubTab] = useState<'reports' | 'users' | 'categories'>('reports');
+  const [subTab, setSubTab] = useState<'reports' | 'users' | 'categories' | 'settings'>('reports');
   const [dashboard, setDashboard] = useState<ModerationDashboard | null>(null);
   const [reports, setReports] = useState<FraudReport[]>([]);
   const [users, setUsers] = useState<UserModerationItem[]>([]);
   const [allCategories, setAllCategories] = useState<Category[]>(categories);
   const [statusFilter, setStatusFilter] = useState<string>('OPEN');
   const [notesByReport, setNotesByReport] = useState<Record<number, string>>({});
+
+  // Configuración global de verificación DNI + validación facial
+  const [requireKyc, setRequireKyc] = useState<boolean>(true);
+  const [applyToExisting, setApplyToExisting] = useState<boolean>(true);
+  const [savingSettings, setSavingSettings] = useState<boolean>(false);
 
   // Cambio de contraseña por Admin
   const [resetPwdUserId, setResetPwdUserId] = useState<number | null>(null);
@@ -45,16 +60,18 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
 
   const loadModeration = useCallback(async () => {
     try {
-      const [dash, reps, usrs, cats] = await Promise.all([
+      const [dash, reps, usrs, cats, pubSettings] = await Promise.all([
         api.getModerationDashboard(token),
         api.getModerationReports(statusFilter || null, token),
         api.getModerationUsers(token),
         api.getCategories(true, token),
+        api.getPublicSettings(),
       ]);
       setDashboard(dash);
       setReports(reps);
       setUsers(usrs);
       setAllCategories(cats);
+      setRequireKyc(pubSettings.require_kyc_verification);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Error al cargar consola de moderación.');
     }
@@ -63,6 +80,29 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
   useEffect(() => {
     loadModeration();
   }, [loadModeration]);
+
+  const handleSaveKycSettings = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await api.updateModerationSettings(
+        {
+          require_kyc_verification: requireKyc,
+          apply_to_existing_users: applyToExisting,
+        },
+        token
+      );
+      setFeedback(res.message);
+      await loadModeration();
+      onRefreshGlobal();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo guardar la configuración.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   const handleInspectKyc = async (
     label: string,
@@ -180,7 +220,7 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
         <div>
           <h2>Consola de Moderación y Anti-Fraude</h2>
           <p className="muted-sm">
-            Auditoría de denuncias, verificación privada DNI + Face Scan (Beta) y administración de categorías.
+            Auditoría de denuncias, verificación de identidad, categorías y reglas del sistema.
           </p>
         </div>
         <div className="subtabs-row">
@@ -204,6 +244,14 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
             onClick={() => setSubTab('categories')}
           >
             Categorías ({allCategories.length})
+          </button>
+          <button
+            type="button"
+            className={`tab-pill ${subTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setSubTab('settings')}
+          >
+            <Settings size={14} style={{ verticalAlign: 'text-bottom', marginRight: 4 }} />
+            Configuración
           </button>
         </div>
       </div>
@@ -241,7 +289,7 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
       {kycPreview && (
         <div className="panel-card kyc-inspector-panel">
           <div className="label-action-row">
-            <h4>Inspección privada KYC — {kycPreview.title}</h4>
+            <h4>Inspección privada de identidad — {kycPreview.title}</h4>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setKycPreview(null)}>
               Cerrar visor
             </button>
@@ -256,7 +304,7 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
               )}
             </div>
             <div>
-              <span className="spec-label">Selfie Face Scan (Beta)</span>
+              <span className="spec-label">Foto de validación facial</span>
               {kycPreview.selfieUrl ? (
                 <img src={kycPreview.selfieUrl} alt="Selfie privada" className="kyc-inspect-img" />
               ) : (
@@ -619,6 +667,60 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
             </table>
           </div>
         </div>
+      )}
+
+      {subTab === 'settings' && (
+        <form onSubmit={handleSaveKycSettings} className="panel-card stack-form">
+          <h3>Configuración de Verificación de Identidad</h3>
+          <p className="muted-sm">
+            Controla si el registro y acceso completo en QhatuAgro exige escanear DNI y realizar la
+            validación facial. Al guardar puedes actualizar automáticamente el estado de todos los
+            usuarios existentes (excepto cuentas suspendidas o bloqueadas).
+          </p>
+
+          <label className="consent-checkbox">
+            <input
+              type="checkbox"
+              checked={requireKyc}
+              onChange={(e) => setRequireKyc(e.target.checked)}
+            />
+            <span>
+              <strong>Exigir verificación de DNI y validación facial</strong> para nuevos registros y
+              usuarios sin documentos KYC registrados.
+            </span>
+          </label>
+
+          <label className="consent-checkbox">
+            <input
+              type="checkbox"
+              checked={applyToExisting}
+              onChange={(e) => setApplyToExisting(e.target.checked)}
+            />
+            <span>
+              <strong>Aplicar este cambio a todos los usuarios existentes ahora</strong> (si se
+              desactiva la exigencia, todos los usuarios pendientes quedan verificados; si se activa,
+              los usuarios sin foto de DNI ni validación facial pasan a pendiente).
+            </span>
+          </label>
+
+          <div className="alert-info">
+            <span>
+              Estado actual seleccionado:{' '}
+              <strong>
+                {requireKyc
+                  ? 'Verificación con DNI y rostro ACTIVA'
+                  : 'Verificación con DNI y rostro OPCIONAL (acceso directo)'}
+              </strong>
+            </span>
+          </div>
+
+          <div>
+            <button type="submit" className="btn btn-primary" disabled={savingSettings}>
+              <CheckCircle2 size={16} />{' '}
+              {savingSettings ? 'Aplicando configuración...' : 'Guardar y actualizar usuarios'}
+            </button>
+          </div>
+        </form>
       )}
     </div>
   );

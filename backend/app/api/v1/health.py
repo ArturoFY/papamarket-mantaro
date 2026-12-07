@@ -51,3 +51,12 @@ def list_options():
         "delivery_modes": [{"code": k, "label": v} for k, v in DELIVERY_OPTIONS.items()],
         "payment_methods": [{"code": k, "label": v} for k, v in PAYMENT_OPTIONS.items()],
     }
+
+
+@router.get("/meta/settings", summary="Configuración pública de verificación de identidad")
+def get_public_settings(db: Session = Depends(get_db)):
+    from app.services.settings_service import get_require_kyc_verification
+
+    return {
+        "require_kyc_verification": get_require_kyc_verification(db),
+    }

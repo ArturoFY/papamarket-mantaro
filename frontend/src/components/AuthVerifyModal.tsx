@@ -5,6 +5,7 @@ import type { District, UserMe } from '../types/api';
 import { compressImageFile } from '../utils/imageCompress';
 import { DELIVERY_LABELS, PAYMENT_LABELS } from '../utils/labels';
 import { FaceScanBeta } from './FaceScanBeta';
+import { PhoneInputPE } from './PhoneInputPE';
 
 interface AuthVerifyModalProps {
   isOpen: boolean;
@@ -38,10 +39,11 @@ export function AuthVerifyModal({
   const [role, setRole] = useState<'PRODUCER' | 'CONSUMER'>('CONSUMER');
   const [fullName, setFullName] = useState('');
   const [dni, setDni] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
+  const [whatsapp, setWhatsapp] = useState('+51');
   const [districtId, setDistrictId] = useState<number>(districts[0]?.id || 1);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   // Campos de productor
   const [farmName, setFarmName] = useState('');
@@ -154,6 +156,11 @@ export function AuthVerifyModal({
         payload.payment_methods = paymentMethods;
       }
 
+      if (!termsAccepted) {
+        setError('Debes aceptar los Términos y Condiciones para crear tu cuenta.');
+        setLoading(false);
+        return;
+      }
       const res = await api.register(payload);
       let finalUser = res.user;
 
@@ -180,10 +187,15 @@ export function AuthVerifyModal({
         setPendingFarmPhotos([]);
       }
 
-      setActiveToken(res.access_token);
-      setActiveUser(finalUser);
-      onAuthSuccess(res.access_token, finalUser, true, true);
-      setTab('verify');
+      if (finalUser.verification_status === 'PENDING') {
+        setActiveToken(res.access_token);
+        setActiveUser(finalUser);
+        onAuthSuccess(res.access_token, finalUser, true, true);
+        setTab('verify');
+      } else {
+        onAuthSuccess(res.access_token, finalUser, false, true);
+        onClose();
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Error al registrar la cuenta.');
     } finally {
@@ -200,15 +212,15 @@ export function AuthVerifyModal({
             <div>
               <h2 id="auth-modal-title">
                 {tab === 'verify'
-                  ? 'Paso 2: Verificación de Identidad (DNI + Face Scan Beta)'
+                  ? 'Paso 2: Verificación de Identidad'
                   : tab === 'register'
                     ? 'Crear cuenta en QhatuAgro'
                     : 'Ingresar a QhatuAgro'}
               </h2>
               <p className="muted-sm">
                 {tab === 'verify'
-                  ? `Cuenta creada para ${activeUser?.full_name || 'ti'}. Completa tu verificación automática para operar sin restricciones.`
-                  : 'Comunidad agrícola segura con validación DNI + Face Scan (Beta).'}
+                  ? `Cuenta creada para ${activeUser?.full_name || 'ti'}. Completa tu verificación para operar.`
+                  : 'Comercio directo del Valle del Mantaro.'}
               </p>
             </div>
           </div>
@@ -237,7 +249,7 @@ export function AuthVerifyModal({
                 setTab('register');
               }}
             >
-              Registrarme y verificar DNI
+              Crear cuenta
             </button>
           </div>
         )}
@@ -339,13 +351,7 @@ export function AuthVerifyModal({
 
               <label className="field">
                 <span>WhatsApp (Perú, 9 dígitos)</span>
-                <input
-                  type="tel"
-                  required
-                  value={whatsapp}
-                  onChange={(e) => setWhatsapp(e.target.value)}
-                  placeholder="+51 987 654 321"
-                />
+                <PhoneInputPE value={whatsapp} onChange={setWhatsapp} required />
               </label>
 
               <label className="field">
@@ -530,9 +536,30 @@ export function AuthVerifyModal({
               </div>
             )}
 
-            <button type="submit" className="btn btn-primary" disabled={loading}>
+            <label className="consent-checkbox">
+              <input
+                type="checkbox"
+                checked={termsAccepted}
+                onChange={(e) => setTermsAccepted(e.target.checked)}
+                required
+              />
+              <span>
+                He leído y acepto los{' '}
+                <a
+                  href="/?view=terminos"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-link-btn"
+                >
+                  Términos y Condiciones y Política de Privacidad
+                </a>{' '}
+                de QhatuAgro.
+              </span>
+            </label>
+
+            <button type="submit" className="btn btn-primary" disabled={loading || !termsAccepted}>
               <ShieldCheck size={17} />
-              {loading ? 'Registrando...' : 'Continuar a Verificación DNI + Face Scan (Beta)'}
+              {loading ? 'Registrando...' : 'Crear mi cuenta'}
             </button>
           </form>
         )}

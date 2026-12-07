@@ -20,6 +20,7 @@ from app.schemas.moderation import (
     FraudReportOut,
     FraudReportResolveRequest,
     ModerationDashboardOut,
+    SystemSettingsUpdateRequest,
     UserModerationOut,
     UserModerationStatusRequest,
 )
@@ -424,6 +425,64 @@ def admin_reset_user_password(
     return {
         "user_id": user.id,
         "message": f"Contraseña actualizada correctamente para {user.full_name}.",
+    }
+
+
+@router.patch(
+    "/moderation/settings",
+    summary="Configurar exigencia de DNI y escaneo facial y aplicarlo a todos los usuarios (Admin)",
+)
+def update_kyc_system_settings(
+    payload: SystemSettingsUpdateRequest,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_roles("ADMIN")),
+):
+    from app.services.settings_service import set_require_kyc_verification
+
+    set_require_kyc_verification(db, payload.require_kyc_verification)
+    affected_users = 0
+
+    if payload.apply_to_existing_users:
+        non_admins = db.scalars(
+            select(User)
+            .options(selectinload(User.verification_record))
+            .where(User.role != "ADMIN", User.is_active.is_(True))
+        ).all()
+        now = now_lima()
+        for u in non_admins:
+            if u.verification_status in ("SUSPENDED", "BANNED"):
+                continue
+            if not payload.require_kyc_verification:
+                if u.verification_status == "PENDING":
+                    u.verification_status = "VERIFIED_BETA"
+                    if not u.verified_at:
+                        u.verified_at = now
+                    affected_users += 1
+            else:
+                if u.verification_status == "VERIFIED_BETA" and u.verification_record is None:
+                    u.verification_status = "PENDING"
+                    affected_users += 1
+
+    record_audit_event(
+        db,
+        action="SYSTEM_KYC_SETTINGS_UPDATED",
+        entity_type="SystemSetting",
+        entity_id="require_kyc_verification",
+        actor_user_id=admin_user.id,
+        details={
+            "require_kyc_verification": payload.require_kyc_verification,
+            "apply_to_existing_users": payload.apply_to_existing_users,
+            "affected_users": affected_users,
+        },
+    )
+    db.commit()
+    return {
+        "require_kyc_verification": payload.require_kyc_verification,
+        "affected_users": affected_users,
+        "message": (
+            f"Verificación DNI y escaneo facial {'activada' if payload.require_kyc_verification else 'desactivada'}. "
+            f"Cuentas actualizadas: {affected_users}."
+        ),
     }
 
 

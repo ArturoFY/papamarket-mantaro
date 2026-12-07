@@ -8,6 +8,7 @@ from app.models.entities import (
     HarvestImage,
     ProducerProfile,
     Review,
+    SystemSetting,
     User,
     VerificationRecord,
 )
@@ -24,4 +25,5 @@ __all__ = [
     "Review",
     "FraudReport",
     "AuditLog",
+    "SystemSetting",
 ]

@@ -35,7 +35,7 @@ export function FaceScanBeta({ token, userRole, onVerified, onCancel }: FaceScan
   const [livenessProgress, setLivenessProgress] = useState(0);
   const [livenessPassed, setLivenessPassed] = useState(false);
   const [faceScore, setFaceScore] = useState(0);
-  const [liveHint, setLiveHint] = useState('Presiona "Iniciar Face Scan" para abrir tu cámara frontal.');
+  const [liveHint, setLiveHint] = useState('Presiona "Iniciar validación facial" para abrir tu cámara frontal.');
   const [detectorEngine, setDetectorEngine] = useState('canvas-oval-heuristic');
 
   const [consentAccepted, setConsentAccepted] = useState(false);
@@ -255,7 +255,7 @@ export function FaceScanBeta({ token, userRole, onVerified, onCancel }: FaceScan
       return;
     }
     if (!selfieFile || !livenessPassed) {
-      setError('Completa el Face Scan (Beta) antes de finalizar la verificación.');
+      setError('Completa la validación facial antes de finalizar la verificación.');
       return;
     }
     if (!consentAccepted) {
@@ -295,11 +295,11 @@ export function FaceScanBeta({ token, userRole, onVerified, onCancel }: FaceScan
       <div className="kyc-intro-banner">
         <ShieldCheck size={22} />
         <div>
-          <strong>Verificación automática con DNI y Face Scan (Beta)</strong>
+          <strong>Verificación de identidad</strong>
           <p className="muted-sm">
             {userRole === 'PRODUCER'
-              ? 'Protege a los compradores y activa tu sello de Productor Verificado para publicar cosechas.'
-              : 'Evita estafas y desbloquea el WhatsApp y teléfono directo de los productores.'}
+              ? 'Valida tu identidad para activar tu sello de productor verificado y publicar cosechas.'
+              : 'Valida tu identidad para ver el WhatsApp directo de los productores y negociar.'}
           </p>
         </div>
       </div>
@@ -314,7 +314,7 @@ export function FaceScanBeta({ token, userRole, onVerified, onCancel }: FaceScan
             {dniFile && <CheckCircle2 size={18} className="ok-icon" />}
           </div>
           <p className="muted-sm">
-            Tu DNI se guarda de forma privada para prevención de fraude y nunca se muestra públicamente.
+            Tu DNI se guarda de forma privada y nunca se muestra públicamente.
           </p>
 
           <label className="upload-box">
@@ -338,7 +338,7 @@ export function FaceScanBeta({ token, userRole, onVerified, onCancel }: FaceScan
         <div className={`kyc-step-card ${livenessPassed ? 'done' : ''}`}>
           <div className="kyc-step-head">
             <Camera size={18} />
-            <span>2. Face Scan (Beta)</span>
+            <span>2. Validación facial</span>
             {livenessPassed && <CheckCircle2 size={18} className="ok-icon" />}
           </div>
           <p className="muted-sm">{liveHint}</p>
@@ -367,7 +367,7 @@ export function FaceScanBeta({ token, userRole, onVerified, onCancel }: FaceScan
           <div className="kyc-camera-actions">
             {!cameraActive ? (
               <button type="button" className="btn btn-secondary btn-sm" onClick={startLiveCamera}>
-                <Camera size={16} /> {selfiePreview ? 'Repetir Face Scan' : 'Iniciar Face Scan en vivo'}
+                <Camera size={16} /> {selfiePreview ? 'Repetir validación facial' : 'Iniciar validación facial'}
               </button>
             ) : (
               <>
@@ -400,8 +400,11 @@ export function FaceScanBeta({ token, userRole, onVerified, onCancel }: FaceScan
           onChange={(e) => setConsentAccepted(e.target.checked)}
         />
         <span>
-          Autorizo el uso confidencial de mi foto de DNI y biometría facial (Beta) únicamente para validar
-          identidad y prevenir estafas en QhatuAgro (Ley N° 29733).
+          Acepto los{' '}
+          <a href="/?view=terminos" target="_blank" rel="noopener noreferrer" className="text-link-btn">
+            Términos y Condiciones y Política de Privacidad
+          </a>{' '}
+          (Ley N° 29733) y autorizo el uso confidencial de mi DNI y foto facial para validar mi identidad.
         </span>
       </label>
 

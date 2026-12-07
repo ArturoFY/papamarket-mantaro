@@ -93,6 +93,9 @@ def register_user(
             detail="Este número de WhatsApp ya se encuentra vinculado a otra cuenta.",
         )
 
+    from app.services.settings_service import get_require_kyc_verification
+
+    require_kyc = get_require_kyc_verification(db)
     user = User(
         full_name=payload.full_name.strip(),
         email=email,
@@ -101,7 +104,8 @@ def register_user(
         dni=dni,
         whatsapp_phone=whatsapp,
         district_id=district.id if district else None,
-        verification_status="PENDING",
+        verification_status="PENDING" if require_kyc else "VERIFIED_BETA",
+        verified_at=None if require_kyc else now_lima(),
         is_active=True,
     )
     db.add(user)

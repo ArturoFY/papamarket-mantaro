@@ -133,7 +133,7 @@ export function HarvestDetailModal({
                   <div className="verified-row">
                     <strong>{harvest.producer.full_name}</strong>
                     <span className="badge badge-verified">
-                      <BadgeCheck size={14} /> Verificado (Beta)
+                      <BadgeCheck size={14} /> Verificado
                     </span>
                   </div>
                   <p className="muted-sm">
@@ -215,6 +215,21 @@ export function HarvestDetailModal({
 
             {harvest.description && <p className="harvest-desc">{harvest.description}</p>}
 
+            {harvest.features && harvest.features.length > 0 && (
+              <div className="tags-block">
+                <div>
+                  <span className="spec-label">Características de la cosecha</span>
+                  <div className="chips-wrap">
+                    {harvest.features.map((feat) => (
+                      <span key={feat} className="feature-mini-chip">
+                        {feat}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="tags-block">
               <div>
                 <span className="spec-label">Entregas disponibles</span>
@@ -243,13 +258,13 @@ export function HarvestDetailModal({
                 <div className="contact-locked-box">
                   <Lock size={22} />
                   <div>
-                    <strong>WhatsApp y teléfono protegidos contra estafas</strong>
+                    <strong>WhatsApp y teléfono protegidos</strong>
                     <p className="muted-sm">
                       {currentUser?.verification_status === 'PENDING'
-                        ? 'Ya tienes cuenta, pero falta verificar tu DNI + Face Scan (Beta) para contactar al productor.'
+                        ? 'Completa la verificación de tu cuenta para contactar al productor.'
                         : currentUser?.verification_status === 'SUSPENDED'
                           ? 'Tu cuenta está suspendida temporalmente por revisión de seguridad.'
-                          : 'Para evitar cuentas falsas o estafas, regístrate con tu DNI + Face Scan (Beta) y desbloquea el WhatsApp directo.'}
+                          : 'Inicia sesión o regístrate para ver el WhatsApp y negociar directamente.'}
                     </p>
                     {currentUser?.verification_status === 'PENDING' ? (
                       <button
@@ -257,7 +272,7 @@ export function HarvestDetailModal({
                         className="btn btn-primary btn-sm"
                         onClick={() => onRequireAuth('verify')}
                       >
-                        Completar verificación DNI + Rostro
+                        Completar verificación
                       </button>
                     ) : !currentUser ? (
                       <div className="row-gap-sm">

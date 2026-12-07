@@ -95,7 +95,7 @@ export function ProducerProfileModal({
                 <div className="verified-row">
                   <h3>{detail.full_name}</h3>
                   <span className="badge badge-verified">
-                    <BadgeCheck size={15} /> Identidad Verificada (DNI + Face Scan Beta)
+                    <BadgeCheck size={15} /> Verificado
                   </span>
                 </div>
                 <p className="muted-sm">

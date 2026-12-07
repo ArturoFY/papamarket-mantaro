@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
@@ -195,6 +196,7 @@ def create_harvest(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    clean_features = [f.strip()[:60] for f in payload.features if f.strip()][:12]
     status_val = "ACTIVE" if payload.available_quantity > 0 else "SOLD_OUT"
     harvest = Harvest(
         producer_id=current_user.id,
@@ -212,6 +214,7 @@ def create_harvest(
         quality_grade=payload.quality_grade.strip(),
         delivery_modes=delivery_csv,
         payment_methods=payment_csv,
+        features_json=json.dumps(clean_features, ensure_ascii=False),
         is_negotiable=payload.is_negotiable,
         status=status_val,
     )
@@ -299,6 +302,9 @@ def update_harvest(
             )
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if payload.features is not None:
+        clean_features = [f.strip()[:60] for f in payload.features if f.strip()][:12]
+        harvest.features_json = json.dumps(clean_features, ensure_ascii=False)
     if payload.is_negotiable is not None:
         harvest.is_negotiable = payload.is_negotiable
     if payload.status is not None:

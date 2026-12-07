@@ -117,6 +117,7 @@ export interface HarvestItem {
   quality_grade: string;
   delivery_modes: string[];
   payment_methods: string[];
+  features: string[];
   is_negotiable: boolean;
   status: 'ACTIVE' | 'PAUSED' | 'SOLD_OUT' | 'REMOVED';
   views_count: number;

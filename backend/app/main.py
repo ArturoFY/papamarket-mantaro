@@ -7,12 +7,13 @@ from sqlalchemy.exc import IntegrityError
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine
-from app.services.reference_seed import seed_reference_data
+from app.services.reference_seed import ensure_schema_migrations, seed_reference_data
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    ensure_schema_migrations(engine)
     db = SessionLocal()
     try:
         seed_reference_data(db)

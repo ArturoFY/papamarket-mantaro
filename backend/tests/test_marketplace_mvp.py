@@ -114,7 +114,8 @@ def test_clean_startup_zero_demo_users_and_harvests(client):
     harvests = client.get("/api/v1/harvests").json()
     producers = client.get("/api/v1/producers").json()
 
-    assert len(districts) == 16
+    assert len(districts) == 17
+    assert any(d["name"] == "Viques" for d in districts)
     assert len(categories) == 7
     assert all(c["is_official"] is True for c in categories)
     assert harvests == []

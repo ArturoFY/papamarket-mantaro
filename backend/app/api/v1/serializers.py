@@ -104,6 +104,7 @@ def serialize_harvest(harvest: Harvest, viewer: User | None) -> HarvestOut:
         quality_grade=harvest.quality_grade,
         delivery_modes=split_csv(harvest.delivery_modes),
         payment_methods=split_csv(harvest.payment_methods),
+        features=parse_photos_json(harvest.features_json),
         is_negotiable=harvest.is_negotiable,
         status=harvest.status,
         views_count=harvest.views_count,

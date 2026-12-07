@@ -23,6 +23,7 @@ import { MarketplacePage } from './pages/MarketplacePage';
 import { ModerationPage } from './pages/ModerationPage';
 import { ProducerDashboardPage } from './pages/ProducerDashboardPage';
 import { ProducersPage } from './pages/ProducersPage';
+import { TermsPage } from './pages/TermsPage';
 import { api, ApiError } from './services/api';
 import {
   clearFailedSyncItems,
@@ -83,6 +84,19 @@ function clearStoredToken(): void {
 }
 
 export function App() {
+  const viewParam =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('view')
+      : null;
+
+  if (viewParam === 'terminos') {
+    return <TermsPage />;
+  }
+
+  return <MainApp />;
+}
+
+function MainApp() {
   const [token, setToken] = useState<string | null>(() => readStoredToken());
   const [currentUser, setCurrentUser] = useState<UserMe | null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
@@ -281,7 +295,7 @@ export function App() {
 
   const handleKycCompleted = (verifiedUser: UserMe) => {
     setCurrentUser(verifiedUser);
-    showToast('¡Identidad verificada (Beta)! Tu sello de confianza ya está activo.');
+    showToast('¡Identidad verificada! Tu sello de confianza ya está activo.');
     loadData(token);
     if (verifiedUser.role === 'PRODUCER') setActiveTab('farm');
   };
@@ -460,8 +474,8 @@ export function App() {
       {currentUser?.verification_status === 'PENDING' && (
         <div className="top-action-banner warn">
           <span>
-            Tu cuenta fue creada, pero falta subir foto de tu DNI y completar el Face Scan (Beta) para
-            desbloquear WhatsApp y publicar cosechas.
+            Tu cuenta fue creada, pero falta completar tu verificación de identidad para desbloquear
+            WhatsApp y publicar cosechas.
           </span>
           <button
             type="button"
@@ -492,6 +506,7 @@ export function App() {
         {activeTab === 'market' && (
           <MarketplacePage
             harvests={harvests}
+            producers={producers}
             categories={categories}
             districts={districts}
             currentUser={currentUser}

@@ -104,6 +104,8 @@ export const api = {
   getHealth: () => request<{ status: string; service: string; version: string }>('/health'),
   getDistricts: () => cachedGet<District[]>('/meta/districts', 'districts'),
   getOptions: () => cachedGet<SystemOptions>('/meta/options', 'meta_options'),
+  getPublicSettings: () =>
+    request<{ require_kyc_verification: boolean }>('/meta/settings'),
 
   // Categorías
   getCategories: (includeInactive = false, token?: string | null) =>
@@ -301,6 +303,15 @@ export const api = {
     request<{ user_id: number; message: string }>(
       `/moderation/users/${userId}/password`,
       { method: 'PATCH', body: JSON.stringify({ new_password: newPassword }) },
+      token
+    ),
+  updateModerationSettings: (
+    payload: { require_kyc_verification: boolean; apply_to_existing_users: boolean },
+    token: string
+  ) =>
+    request<{ require_kyc_verification: boolean; affected_users: number; message: string }>(
+      '/moderation/settings',
+      { method: 'PATCH', body: JSON.stringify(payload) },
       token
     ),
   fetchPrivateKycBlobUrl: async (filename: string, token: string): Promise<string> => {

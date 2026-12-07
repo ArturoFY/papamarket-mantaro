@@ -32,6 +32,11 @@ class AdminResetPasswordRequest(BaseModel):
     new_password: str = Field(..., min_length=8, max_length=100)
 
 
+class SystemSettingsUpdateRequest(BaseModel):
+    require_kyc_verification: bool
+    apply_to_existing_users: bool = True
+
+
 class FraudReportOut(BaseModel):
     id: int
     reporter_id: int

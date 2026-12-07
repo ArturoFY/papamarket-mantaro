@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { LocationMap } from '../components/LocationMap';
+import { PhoneInputPE } from '../components/PhoneInputPE';
 import { api, ApiError, OfflineQueuedError } from '../services/api';
 import type {
   Category,
@@ -29,6 +30,17 @@ import {
   PAYMENT_LABELS,
   UNIT_SHORT,
 } from '../utils/labels';
+
+const SUGGESTED_FEATURES = [
+  'Recién cosechado',
+  'Orgánico',
+  'Sin agroquímicos',
+  'Selección manual',
+  'Precio por mayor',
+  'Entrega el mismo día',
+  'Lavado y ensacado',
+  'Semilla certificada',
+];
 
 interface ProducerDashboardPageProps {
   currentUser: UserMe;
@@ -77,6 +89,8 @@ export function ProducerDashboardPage({
   const [harvestDate, setHarvestDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [qualityGrade, setQualityGrade] = useState('Primera');
   const [isNegotiable, setIsNegotiable] = useState(true);
+  const [features, setFeatures] = useState<string[]>([]);
+  const [customFeature, setCustomFeature] = useState('');
   const [hDelivery, setHDelivery] = useState<string[]>(
     currentUser.producer_profile?.delivery_modes || ['RECOJO_CHACRA', 'ENTREGA_MERCADO']
   );
@@ -204,6 +218,7 @@ export function ProducerDashboardPage({
           delivery_modes: hDelivery,
           payment_methods: hPayment,
           is_negotiable: isNegotiable,
+          features,
           image_urls: harvestImages,
         },
         token
@@ -213,6 +228,8 @@ export function ProducerDashboardPage({
       setDescription('');
       setPricePerUnit('');
       setAvailableQty('');
+      setFeatures([]);
+      setCustomFeature('');
       setHarvestImages([]);
       setFeedback({ type: 'ok', text: 'Cosecha publicada en el catálogo verificado.' });
       onRefreshAll();
@@ -223,6 +240,8 @@ export function ProducerDashboardPage({
         setDescription('');
         setPricePerUnit('');
         setAvailableQty('');
+        setFeatures([]);
+        setCustomFeature('');
         setHarvestImages([]);
         setFeedback({ type: 'warn', text: err.message });
       } else {
@@ -387,7 +406,7 @@ export function ProducerDashboardPage({
         <div className="alert-warn" style={{ marginBottom: '1rem' }}>
           <span>
             {currentUser.verification_status === 'PENDING'
-              ? 'Tu cuenta aún no está verificada con DNI + Face Scan (Beta). Completa tu verificación para publicar cosechas.'
+              ? 'Tu cuenta aún no está verificada. Completa la verificación de identidad para publicar cosechas.'
               : currentUser.suspension_reason || 'Tu cuenta está suspendida por moderación.'}
           </span>
           {currentUser.verification_status === 'PENDING' && (
@@ -597,6 +616,76 @@ export function ProducerDashboardPage({
               />
             </label>
 
+            <div className="field">
+              <span>Características de la cosecha (opcional, máx. 12)</span>
+              <div className="chip-check-group">
+                {SUGGESTED_FEATURES.map((feat) => {
+                  const selected = features.includes(feat);
+                  return (
+                    <button
+                      key={feat}
+                      type="button"
+                      className={`chip-toggle ${selected ? 'active' : ''}`}
+                      onClick={() => {
+                        if (selected) {
+                          setFeatures((prev) => prev.filter((f) => f !== feat));
+                        } else if (features.length < 12) {
+                          setFeatures((prev) => [...prev, feat]);
+                        }
+                      }}
+                    >
+                      {feat}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="inline-cat-form" style={{ marginTop: '0.45rem' }}>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={customFeature}
+                  onChange={(e) => setCustomFeature(e.target.value)}
+                  placeholder="Agregar característica propia (ej. Cosecha de altura 3,600 msnm)"
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={!customFeature.trim() || features.length >= 12}
+                  onClick={() => {
+                    const clean = customFeature.trim();
+                    if (!clean || features.includes(clean) || features.length >= 12) return;
+                    setFeatures((prev) => [...prev, clean]);
+                    setCustomFeature('');
+                  }}
+                >
+                  <Plus size={14} /> Agregar
+                </button>
+              </div>
+              {features.length > 0 && (
+                <div className="chip-check-group" style={{ marginTop: '0.4rem' }}>
+                  {features.map((feat) => (
+                    <span key={feat} className="badge badge-info">
+                      {feat}{' '}
+                      <button
+                        type="button"
+                        onClick={() => setFeatures((prev) => prev.filter((f) => f !== feat))}
+                        style={{
+                          border: 0,
+                          background: 'transparent',
+                          cursor: 'pointer',
+                          fontWeight: 700,
+                          marginLeft: 4,
+                        }}
+                        aria-label={`Quitar ${feat}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="form-grid-2">
               <div className="field">
                 <span>Entregas</span>
@@ -800,7 +889,7 @@ export function ProducerDashboardPage({
             </label>
             <label className="field">
               <span>WhatsApp de ventas (+51)</span>
-              <input type="tel" required value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+              <PhoneInputPE required value={whatsapp} onChange={setWhatsapp} />
             </label>
             <label className="field">
               <span>Distrito principal</span>

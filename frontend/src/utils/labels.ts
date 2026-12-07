@@ -39,10 +39,10 @@ export const INQUIRY_STATUS_LABELS: Record<string, string> = {
 };
 
 export const VERIFICATION_LABELS: Record<string, string> = {
-  PENDING: 'Falta verificación DNI/Rostro',
-  VERIFIED_BETA: 'Identidad Verificada (Beta)',
+  PENDING: 'Verificación pendiente',
+  VERIFIED_BETA: 'Verificado',
   SUSPENDED: 'Suspendido en revisión',
-  BANNED: 'Bloqueado por fraude',
+  BANNED: 'Bloqueado',
 };
 
 export function formatPen(value: number): string {

@@ -226,6 +226,19 @@ export const DISTRICT_TERRITORIAL_DATA: Record<string, DistrictTerritorialProfil
       { slug: 'haba', name: 'Haba verde', image: '/images/crops/haba.jpg', searchTerm: 'haba' },
     ],
   },
+  Viques: {
+    districtName: 'Viques',
+    province: 'Huancayo · Junín',
+    summary: 'Producción agrícola del sur del Valle del Mantaro (Huancayo).',
+    sources: 'Referencia territorial QhatuAgro — Valle del Mantaro Sur',
+    otherCrops: 'Cebada, trigo, maíz amiláceo, olluco y quinua.',
+    crops: [
+      { slug: 'papa', name: 'Papa', image: '/images/crops/papa.jpg', searchTerm: 'papa' },
+      { slug: 'choclo', name: 'Maíz choclo', image: '/images/crops/choclo.jpg', searchTerm: 'choclo' },
+      { slug: 'haba', name: 'Haba verde', image: '/images/crops/haba.jpg', searchTerm: 'haba' },
+      { slug: 'arveja', name: 'Arveja verde', image: '/images/crops/arveja.jpg', searchTerm: 'arveja' },
+    ],
+  },
 };
 
 export const FEATURED_TERRITORIAL_CROPS: Array<TerritorialCrop & { district: string }> = [

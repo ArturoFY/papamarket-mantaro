@@ -49,9 +49,9 @@ export function ProducersPage({
     <div className="page-container">
       <div className="section-head-row">
         <div>
-          <h2>Productores Verificados del Valle del Mantaro</h2>
+          <h2>Productores del Valle del Mantaro</h2>
           <p className="muted-sm">
-            Todos los productores listados completaron verificación de DNI + Face Scan (Beta).
+            Explora chacras, ubicaciones y cosechas activas por distrito.
           </p>
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowMap((v) => !v)}>
@@ -101,9 +101,9 @@ export function ProducersPage({
       ) : filtered.length === 0 ? (
         <div className="empty-state-card">
           <Sprout size={32} />
-          <h3>No hay productores verificados registrados todavía</h3>
+          <h3>No encontramos productores en este distrito</h3>
           <p className="muted-sm">
-            Regístrate como productor con tu DNI y Face Scan (Beta) para aparecer en este directorio.
+            Prueba eligiendo otro distrito o crea tu perfil de productor.
           </p>
           <button type="button" className="btn btn-primary" onClick={onRequireRegisterProducer}>
             Crear mi perfil de Productor

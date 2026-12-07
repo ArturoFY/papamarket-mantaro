@@ -40,6 +40,7 @@ class HarvestOut(BaseModel):
     quality_grade: str
     delivery_modes: list[str]
     payment_methods: list[str]
+    features: list[str] = []
     is_negotiable: bool
     status: str
     views_count: int
@@ -67,6 +68,7 @@ class HarvestCreateRequest(BaseModel):
     quality_grade: str = Field(default="Primera", max_length=40)
     delivery_modes: list[str] = Field(default_factory=lambda: ["RECOJO_CHACRA", "ENTREGA_MERCADO"])
     payment_methods: list[str] = Field(default_factory=lambda: ["EFECTIVO", "YAPE", "PLIN"])
+    features: list[str] = Field(default_factory=list, max_length=12)
     is_negotiable: bool = True
     image_urls: list[str] = Field(default_factory=list, max_length=5)
 
@@ -86,6 +88,7 @@ class HarvestUpdateRequest(BaseModel):
     quality_grade: str | None = Field(default=None, max_length=40)
     delivery_modes: list[str] | None = None
     payment_methods: list[str] | None = None
+    features: list[str] | None = Field(default=None, max_length=12)
     is_negotiable: bool | None = None
     status: str | None = Field(default=None, pattern="^(ACTIVE|PAUSED|SOLD_OUT)$")
     image_urls: list[str] | None = Field(default=None, max_length=5)
