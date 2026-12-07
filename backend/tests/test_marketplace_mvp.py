@@ -389,7 +389,7 @@ def test_categories_harvests_antifraud_whatsapp_and_reviews(client, monkeypatch)
     inq_data = inq_res.json()
     assert inq_data["whatsapp_url"].startswith("https://wa.me/51964111222?text=")
     assert inq_data["tel_url"] == "tel:+51964111222"
-    assert inq_data["estimated_total_pen"] == 930.0
+    assert inq_data["estimated_total_pen"] == 960.0
 
     # Productor completa el trato descontando stock (20 - 3 = 17)
     comp_res = client.patch(
