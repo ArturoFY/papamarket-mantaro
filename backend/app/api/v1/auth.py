@@ -13,7 +13,13 @@ from app.core.security import (
 from app.core.database import get_db
 from app.core.time_utils import now_lima
 from app.models.entities import District, ProducerProfile, User, VerificationRecord
-from app.schemas.auth import AuthTokenResponse, LoginRequest, RegisterRequest, UserMeOut
+from app.schemas.auth import (
+    AuthTokenResponse,
+    LoginRequest,
+    RegisterRequest,
+    UserMeOut,
+    UserProfileUpdateRequest,
+)
 from app.services.audit_service import record_audit_event
 from app.services.media_service import save_validated_image
 from app.services.validators import (
@@ -298,3 +304,54 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 def get_me(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     full_user = _load_full_user(db, current_user.id)
     return serialize_user_me(db, full_user)
+
+
+@router.patch("/me", response_model=UserMeOut, summary="Actualizar datos personales del usuario autenticado")
+def update_me(
+    payload: UserProfileUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name.strip()
+
+    if payload.whatsapp_phone is not None:
+        try:
+            normalized_phone = normalize_peru_whatsapp(payload.whatsapp_phone)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        phone_conflict = db.scalar(
+            select(User).where(User.whatsapp_phone == normalized_phone, User.id != current_user.id)
+        )
+        if phone_conflict is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ese número de WhatsApp ya está registrado por otro usuario.",
+            )
+        current_user.whatsapp_phone = normalized_phone
+
+    if payload.district_id is not None:
+        district = db.get(District, payload.district_id)
+        if district is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="El distrito seleccionado no existe.",
+            )
+        current_user.district_id = district.id
+
+    if payload.avatar_url is not None:
+        current_user.avatar_url = payload.avatar_url.strip() or None
+
+    record_audit_event(
+        db,
+        action="USER_PROFILE_UPDATED",
+        entity_type="User",
+        entity_id=current_user.id,
+        actor_user_id=current_user.id,
+        details={"role": current_user.role},
+    )
+    db.commit()
+
+    full_user = _load_full_user(db, current_user.id)
+    return serialize_user_me(db, full_user)
+

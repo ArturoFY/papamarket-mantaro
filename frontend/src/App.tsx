@@ -9,6 +9,7 @@ import {
   Smartphone,
   Sprout,
   Store,
+  User,
   Users,
   Wifi,
   X,
@@ -18,6 +19,7 @@ import { FraudReportModal } from './components/FraudReportModal';
 import { HarvestDetailModal } from './components/HarvestDetailModal';
 import { OfflineSyncModal } from './components/OfflineSyncModal';
 import { ProducerProfileModal } from './components/ProducerProfileModal';
+import { ConsumerProfilePage } from './pages/ConsumerProfilePage';
 import { DealsPage } from './pages/DealsPage';
 import { MarketplacePage } from './pages/MarketplacePage';
 import { ModerationPage } from './pages/ModerationPage';
@@ -48,7 +50,7 @@ import type {
   UserMe,
 } from './types/api';
 
-type AppTab = 'market' | 'producers' | 'farm' | 'deals' | 'moderation';
+type AppTab = 'market' | 'producers' | 'farm' | 'profile' | 'deals' | 'moderation';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -368,6 +370,15 @@ function MainApp() {
                 <Sprout size={16} /> Mi Chacra
               </button>
             )}
+            {currentUser?.role === 'CONSUMER' && (
+              <button
+                type="button"
+                className={`nav-link ${activeTab === 'profile' ? 'active' : ''}`}
+                onClick={() => setActiveTab('profile')}
+              >
+                <User size={16} /> Mi Perfil
+              </button>
+            )}
             {currentUser && currentUser.role !== 'ADMIN' && (
               <button
                 type="button"
@@ -543,6 +554,16 @@ function MainApp() {
           />
         )}
 
+        {activeTab === 'profile' && currentUser?.role === 'CONSUMER' && token && (
+          <ConsumerProfilePage
+            currentUser={currentUser}
+            token={token}
+            districts={districts}
+            onUserUpdated={(u) => setCurrentUser(u)}
+            onRequireVerify={() => handleOpenAuth('verify')}
+          />
+        )}
+
         {activeTab === 'deals' && currentUser && token && (
           <DealsPage
             sentInquiries={sentInquiries}
@@ -594,6 +615,16 @@ function MainApp() {
           >
             <Sprout size={19} />
             <span>Mi Chacra</span>
+          </button>
+        )}
+        {currentUser?.role === 'CONSUMER' && (
+          <button
+            type="button"
+            className={activeTab === 'profile' ? 'active' : ''}
+            onClick={() => setActiveTab('profile')}
+          >
+            <User size={19} />
+            <span>Mi Perfil</span>
           </button>
         )}
         {currentUser && currentUser.role !== 'ADMIN' && (

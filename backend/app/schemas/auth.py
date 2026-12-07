@@ -71,3 +71,11 @@ class AuthTokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserMeOut
+
+
+class UserProfileUpdateRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=3, max_length=120)
+    whatsapp_phone: str | None = Field(default=None, min_length=9, max_length=20)
+    district_id: int | None = None
+    avatar_url: str | None = Field(default=None, max_length=300)
+

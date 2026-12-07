@@ -151,6 +151,8 @@ export const api = {
       body: JSON.stringify({ identifier, password, remember_me: rememberMe }),
     }),
   getMe: (token: string) => request<UserMe>('/auth/me', {}, token),
+  updateMyProfile: (payload: Record<string, unknown>, token: string) =>
+    request<UserMe>('/auth/me', { method: 'PATCH', body: JSON.stringify(payload) }, token),
   verifyIdentityBeta: (formData: FormData, token: string) =>
     request<UserMe>('/auth/verify-identity', { method: 'POST', body: formData }, token),
 
