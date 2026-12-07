@@ -230,11 +230,15 @@ function MainApp() {
     loadData(token);
   }, [token, loadData]);
 
-  // Deep-links para compartir por WhatsApp: ?producer=ID o ?harvest=ID
+  // Deep-links para compartir por WhatsApp: ?producer=ID, ?harvest=ID o ?install=1 (desde QR)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const pId = Number(params.get('producer'));
     const hId = Number(params.get('harvest'));
+    const wantsInstall = params.get('install') === '1';
+    if (wantsInstall && !isStandalone) {
+      setInstallHelpOpen(true);
+    }
     if (pId > 0) {
       setSelectedProducerId(pId);
     } else if (hId > 0) {
@@ -243,7 +247,7 @@ function MainApp() {
         .then((h) => setSelectedHarvest(h))
         .catch(() => {});
     }
-  }, [token]);
+  }, [token, isStandalone]);
 
   useEffect(() => {
     registerAppServiceWorker(() => {
