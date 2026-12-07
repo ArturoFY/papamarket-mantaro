@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Ban, CheckCircle2, Eye, Plus, ShieldAlert, Trash2, Users } from 'lucide-react';
+import { Ban, CheckCircle2, Eye, KeyRound, Plus, ShieldAlert, Trash2, Users } from 'lucide-react';
 import { api, ApiError } from '../services/api';
 import type {
   Category,
@@ -24,6 +24,11 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
   const [allCategories, setAllCategories] = useState<Category[]>(categories);
   const [statusFilter, setStatusFilter] = useState<string>('OPEN');
   const [notesByReport, setNotesByReport] = useState<Record<number, string>>({});
+
+  // Cambio de contraseña por Admin
+  const [resetPwdUserId, setResetPwdUserId] = useState<number | null>(null);
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [resettingPwd, setResettingPwd] = useState(false);
 
   // Visor KYC privado
   const [kycPreview, setKycPreview] = useState<{
@@ -108,6 +113,26 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
       onRefreshGlobal();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo actualizar usuario.');
+    }
+  };
+
+  const handleResetUserPassword = async (userId: number) => {
+    if (newUserPassword.trim().length < 8) {
+      setError('La nueva contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    setResettingPwd(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await api.adminResetUserPassword(userId, newUserPassword.trim(), token);
+      setFeedback(res.message);
+      setResetPwdUserId(null);
+      setNewUserPassword('');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo cambiar la contraseña.');
+    } finally {
+      setResettingPwd(false);
     }
   };
 
@@ -427,35 +452,77 @@ export function ModerationPage({ token, categories, onRefreshGlobal }: Moderatio
                       )}
                     </td>
                     <td>
-                      {u.role !== 'ADMIN' && (
-                        <div className="row-gap-sm">
-                          {u.verification_status !== 'VERIFIED_BETA' && (
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              onClick={() => handleChangeUserStatus(u.id, 'VERIFIED_BETA')}
-                            >
-                              Activar
-                            </button>
-                          )}
-                          {u.verification_status === 'VERIFIED_BETA' && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => handleChangeUserStatus(u.id, 'SUSPENDED')}
-                            >
-                              Suspender
-                            </button>
-                          )}
-                          {u.verification_status !== 'BANNED' && (
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              onClick={() => handleChangeUserStatus(u.id, 'BANNED')}
-                            >
-                              Banear
-                            </button>
-                          )}
+                      <div className="row-gap-sm">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            setResetPwdUserId(resetPwdUserId === u.id ? null : u.id);
+                            setNewUserPassword('');
+                          }}
+                        >
+                          <KeyRound size={14} /> Cambiar clave
+                        </button>
+                        {u.role !== 'ADMIN' && (
+                          <>
+                            {u.verification_status !== 'VERIFIED_BETA' && (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => handleChangeUserStatus(u.id, 'VERIFIED_BETA')}
+                              >
+                                Activar
+                              </button>
+                            )}
+                            {u.verification_status === 'VERIFIED_BETA' && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => handleChangeUserStatus(u.id, 'SUSPENDED')}
+                              >
+                                Suspender
+                              </button>
+                            )}
+                            {u.verification_status !== 'BANNED' && (
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => handleChangeUserStatus(u.id, 'BANNED')}
+                              >
+                                Banear
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                      {resetPwdUserId === u.id && (
+                        <div className="quick-edit-row" style={{ marginTop: '0.45rem' }}>
+                          <input
+                            type="password"
+                            minLength={8}
+                            placeholder="Nueva clave (mín. 8)"
+                            value={newUserPassword}
+                            onChange={(e) => setNewUserPassword(e.target.value)}
+                            style={{ width: '165px' }}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={resettingPwd}
+                            onClick={() => handleResetUserPassword(u.id)}
+                          >
+                            {resettingPwd ? 'Guardando...' : 'Guardar'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => {
+                              setResetPwdUserId(null);
+                              setNewUserPassword('');
+                            }}
+                          >
+                            Cancelar
+                          </button>
                         </div>
                       )}
                     </td>

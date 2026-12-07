@@ -143,10 +143,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  login: (identifier: string, password: string) =>
+  login: (identifier: string, password: string, rememberMe = true) =>
     request<AuthTokenResponse>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ identifier, password }),
+      body: JSON.stringify({ identifier, password, remember_me: rememberMe }),
     }),
   getMe: (token: string) => request<UserMe>('/auth/me', {}, token),
   verifyIdentityBeta: (formData: FormData, token: string) =>
@@ -295,6 +295,12 @@ export const api = {
     request<{ user_id: number; verification_status: VerificationStatus }>(
       `/moderation/users/${userId}/status`,
       { method: 'PATCH', body: JSON.stringify(payload) },
+      token
+    ),
+  adminResetUserPassword: (userId: number, newPassword: string, token: string) =>
+    request<{ user_id: number; message: string }>(
+      `/moderation/users/${userId}/password`,
+      { method: 'PATCH', body: JSON.stringify({ new_password: newPassword }) },
       token
     ),
   fetchPrivateKycBlobUrl: async (filename: string, token: string): Promise<string> => {

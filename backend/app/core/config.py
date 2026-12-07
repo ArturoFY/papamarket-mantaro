@@ -11,8 +11,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    APP_NAME: str = "AgroMantaro"
-    APP_VERSION: str = "3.0.0"
+    APP_NAME: str = "QhatuAgro"
+    APP_VERSION: str = "3.1.0"
     ENVIRONMENT: str = "development"
     TIMEZONE: str = "America/Lima"
     CURRENCY: str = "PEN"
@@ -27,17 +27,23 @@ class Settings(BaseSettings):
     AUTO_SUSPEND_REPORT_THRESHOLD: int = 3
 
     # Seguridad JWT (definir clave aleatoria fuerte de >=32 bytes en producción VPS)
-    JWT_SECRET_KEY: str = "dev-agromantaro-clave-local-cambiar-en-vps-2026"
+    JWT_SECRET_KEY: str = "dev-qhatuagro-clave-local-cambiar-en-vps-2026"
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
+    REMEMBER_TOKEN_EXPIRE_MINUTES: int = 43200  # 30 días cuando el usuario guarda sesión en dispositivo
 
     # CORS (lista separada por comas)
-    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8090,http://45.94.66.201:8090"
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:8090,http://45.94.66.201:8090,"
+        "https://qhatuagro.duckdns.org,http://qhatuagro.duckdns.org,"
+        "https://qhatuagro.duckdns.com,http://qhatuagro.duckdns.com"
+    )
 
     # Bootstrap opcional de Moderador/Admin SOLO desde variables de entorno (nunca hardcodear)
     ADMIN_EMAIL: str = ""
     ADMIN_PASSWORD: str = ""
-    ADMIN_FULL_NAME: str = "Administrador AgroMantaro"
+    ADMIN_FULL_NAME: str = "Administrador QhatuAgro"
     ADMIN_DNI: str = "00000000"
     ADMIN_WHATSAPP: str = "+51900000000"
 

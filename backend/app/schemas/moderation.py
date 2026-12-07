@@ -28,6 +28,10 @@ class UserModerationStatusRequest(BaseModel):
     reason: str = Field(default="", max_length=300)
 
 
+class AdminResetPasswordRequest(BaseModel):
+    new_password: str = Field(..., min_length=8, max_length=100)
+
+
 class FraudReportOut(BaseModel):
     id: int
     reporter_id: int

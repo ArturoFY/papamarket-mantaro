@@ -33,6 +33,13 @@ export function LocationMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const onPickRef = useRef(onPickLocation);
+  const onSelectRef = useRef(onSelectMarker);
+
+  useEffect(() => {
+    onPickRef.current = onPickLocation;
+    onSelectRef.current = onSelectMarker;
+  }, [onPickLocation, onSelectMarker]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -48,18 +55,25 @@ export function LocationMap({
     mapRef.current = map;
     layerGroupRef.current = group;
 
-    if (interactivePicker && onPickLocation) {
+    if (interactivePicker) {
       map.on('click', (evt: L.LeafletMouseEvent) => {
-        onPickLocation(Number(evt.latlng.lat.toFixed(6)), Number(evt.latlng.lng.toFixed(6)));
+        onPickRef.current?.(Number(evt.latlng.lat.toFixed(6)), Number(evt.latlng.lng.toFixed(6)));
       });
     }
 
+    const resizeTimer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 180);
+
     return () => {
+      window.clearTimeout(resizeTimer);
+      map.off();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
     };
-  }, [interactivePicker, onPickLocation]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [interactivePicker]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -83,12 +97,12 @@ export function LocationMap({
         : `<strong>${m.title}</strong>`;
       marker.bindPopup(popupHtml);
 
-      if (onSelectMarker) {
-        marker.on('click', () => onSelectMarker(m.id));
-      }
+      marker.on('click', () => onSelectRef.current?.(m.id));
       marker.addTo(group);
     });
-  }, [centerLat, centerLng, zoom, markers, onSelectMarker]);
+
+    map.invalidateSize();
+  }, [centerLat, centerLng, zoom, markers]);
 
   return (
     <div

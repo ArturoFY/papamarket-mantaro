@@ -1,6 +1,6 @@
-/* AgroMantaro — Service Worker Offline-First (PWA) */
-const STATIC_CACHE = 'agromantaro-static-v1';
-const RUNTIME_CACHE = 'agromantaro-runtime-v1';
+/* QhatuAgro — Service Worker Offline-First (PWA) */
+const STATIC_CACHE = 'qhatuagro-static-v2';
+const RUNTIME_CACHE = 'qhatuagro-runtime-v2';
 
 const PRECACHE_URLS = [
   '/',
@@ -10,6 +10,7 @@ const PRECACHE_URLS = [
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon.png',
+  '/images/logo-qhatuagro.png',
   '/images/mantaro-hero.jpg',
 ];
 

@@ -6,10 +6,12 @@ import {
   LogOut,
   MessageCircle,
   ShieldAlert,
+  Smartphone,
   Sprout,
   Store,
   Users,
   Wifi,
+  X,
 } from 'lucide-react';
 import { AuthVerifyModal } from './components/AuthVerifyModal';
 import { FraudReportModal } from './components/FraudReportModal';
@@ -52,10 +54,36 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const TOKEN_STORAGE_KEY = 'agromantaro_auth_token';
+const TOKEN_STORAGE_KEY = 'qhatuagro_auth_token';
+const LEGACY_TOKEN_KEY = 'agromantaro_auth_token';
+
+function readStoredToken(): string | null {
+  return (
+    localStorage.getItem(TOKEN_STORAGE_KEY) ||
+    sessionStorage.getItem(TOKEN_STORAGE_KEY) ||
+    localStorage.getItem(LEGACY_TOKEN_KEY)
+  );
+}
+
+function saveStoredToken(newToken: string, rememberDevice: boolean): void {
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
+  if (rememberDevice) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  } else {
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, newToken);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+function clearStoredToken(): void {
+  localStorage.removeItem(TOKEN_STORAGE_KEY);
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
+  sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+}
 
 export function App() {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_STORAGE_KEY));
+  const [token, setToken] = useState<string | null>(() => readStoredToken());
   const [currentUser, setCurrentUser] = useState<UserMe | null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
     const t = new URLSearchParams(window.location.search).get('tab');
@@ -86,12 +114,20 @@ export function App() {
     harvestTitle?: string | null;
   } | null>(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // PWA & Offline
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [isStandalone] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone)
+    );
+  });
   const [syncQueue, setSyncQueue] = useState<SyncQueueItem[]>([]);
   const [cacheCount, setCacheCount] = useState(0);
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(() => getLastSyncTimestamp());
@@ -144,7 +180,7 @@ export function App() {
           setMyHarvests(mine);
         } catch (err) {
           if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-            localStorage.removeItem(TOKEN_STORAGE_KEY);
+            clearStoredToken();
             setToken(null);
             setCurrentUser(null);
           }
@@ -228,8 +264,13 @@ export function App() {
     setAuthModalOpen(true);
   };
 
-  const handleAuthSuccess = (newToken: string, user: UserMe, stayForKyc = false) => {
-    localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
+  const handleAuthSuccess = (
+    newToken: string,
+    user: UserMe,
+    stayForKyc = false,
+    rememberDevice = true
+  ) => {
+    saveStoredToken(newToken, rememberDevice);
     setToken(newToken);
     setCurrentUser(user);
     if (!stayForKyc) {
@@ -246,7 +287,7 @@ export function App() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    clearStoredToken();
     setToken(null);
     setCurrentUser(null);
     if (activeTab === 'farm' || activeTab === 'deals' || activeTab === 'moderation') {
@@ -254,11 +295,17 @@ export function App() {
     }
   };
 
-  const handleInstallPwa = async () => {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
-    const res = await installPrompt.userChoice;
-    if (res.outcome === 'accepted') setInstallPrompt(null);
+  const handleInstallClick = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      const res = await installPrompt.userChoice;
+      if (res.outcome === 'accepted') {
+        setInstallPrompt(null);
+        showToast('QhatuAgro se está instalando en tu dispositivo.');
+      }
+    } else {
+      setInstallHelpOpen(true);
+    }
   };
 
   const pendingSyncCount = syncQueue.filter((q) => q.status === 'PENDING').length;
@@ -276,11 +323,9 @@ export function App() {
             className="brand-btn"
             onClick={() => setActiveTab('market')}
           >
-            <div className="brand-mark">
-              <Sprout size={21} />
-            </div>
+            <img src="/images/logo-qhatuagro.png" alt="QhatuAgro" className="brand-logo-img" />
             <div>
-              <strong>AgroMantaro</strong>
+              <strong>QhatuAgro</strong>
               <span>Mercado Directo Verificado</span>
             </div>
           </button>
@@ -344,9 +389,14 @@ export function App() {
               {pendingSyncCount > 0 && <strong className="pill-count">{pendingSyncCount}</strong>}
             </button>
 
-            {installPrompt && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={handleInstallPwa}>
-                <Download size={15} /> Instalar app
+            {!isStandalone && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm install-app-btn"
+                onClick={handleInstallClick}
+                title="Instalar QhatuAgro en tu celular o PC"
+              >
+                <Download size={15} /> <span className="install-btn-text">Instalar app</span>
               </button>
             )}
 
@@ -635,6 +685,63 @@ export function App() {
         onRemoveItem={(id) => removeSyncItem(id)}
         onClearFailed={() => clearFailedSyncItems()}
       />
+
+      {installHelpOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="install-help-title">
+          <div className="modal-card">
+            <div className="modal-header">
+              <div className="auth-modal-brand">
+                <img src="/images/logo-qhatuagro.png" alt="QhatuAgro" className="auth-modal-logo" />
+                <div>
+                  <h2 id="install-help-title">Instalar QhatuAgro en tu celular</h2>
+                  <p className="muted-sm">Accede directo desde tu pantalla de inicio como una app nativa.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setInstallHelpOpen(false)}
+                aria-label="Cerrar"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="stack-form">
+              <div className="alert-info">
+                <Smartphone size={18} />
+                <span>
+                  Asegúrate de abrir QhatuAgro desde el dominio seguro <strong>https://qhatuagro.duckdns.org</strong>.
+                </span>
+              </div>
+              <div className="panel-card">
+                <h4>En Android (Google Chrome / Edge)</h4>
+                <p className="muted-sm">
+                  Toca el menú <strong>⋮</strong> (arriba a la derecha) y elige{' '}
+                  <strong>“Instalar aplicación”</strong> o <strong>“Agregar a la pantalla principal”</strong>.
+                </p>
+              </div>
+              <div className="panel-card">
+                <h4>En iPhone / iPad (Safari)</h4>
+                <p className="muted-sm">
+                  Toca el botón <strong>Compartir</strong> (cuadrado con flecha hacia arriba) y selecciona{' '}
+                  <strong>“Agregar a inicio”</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="modal-footer-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setInstallHelpOpen(false)}
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

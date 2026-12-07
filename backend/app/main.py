@@ -26,7 +26,7 @@ async def lifespan(_app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="AgroMantaro — Marketplace Agrícola Verificado",
+        title="QhatuAgro — Marketplace Agrícola Verificado",
         description=(
             "Plataforma directa de productores verificados con DNI y Face Scan (Beta) en el "
             "Valle del Mantaro hacia consumidores validados, con negociación por WhatsApp y control anti-fraude."

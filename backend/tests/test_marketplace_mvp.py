@@ -543,3 +543,64 @@ def test_fraud_reports_auto_suspension_and_admin_moderation(client, monkeypatch)
         json={"identifier": "sospechoso@example.com", "password": "ClaveSegura2026!"},
     )
     assert login_banned.status_code == 403
+
+
+def test_admin_reset_user_password_and_remember_me(client, monkeypatch):
+    districts = client.get("/api/v1/meta/districts").json()
+    dist_id = districts[0]["id"]
+
+    user_token, user_id = _register_and_verify_user(
+        client,
+        role="CONSUMER",
+        full_name="Usuario Clave",
+        email="usuario.clave@example.com",
+        dni="76112233",
+        whatsapp="964555666",
+        district_id=dist_id,
+    )
+
+    # Usuario normal no puede cambiar contraseña de nadie vía moderación
+    forbidden = client.patch(
+        f"/api/v1/moderation/users/{user_id}/password",
+        headers={"Authorization": f"Bearer {user_token}"},
+        json={"new_password": "NuevaClave2026!"},
+    )
+    assert forbidden.status_code == 403
+
+    # Admin cambia la contraseña del usuario
+    admin_token = _create_admin_and_login(client, monkeypatch)
+    reset_res = client.patch(
+        f"/api/v1/moderation/users/{user_id}/password",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={"new_password": "NuevaClaveSegura2026!"},
+    )
+    assert reset_res.status_code == 200
+
+    # La contraseña anterior falla y la nueva funciona con remember_me=True (30 días) y False (8 horas)
+    old_login = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "usuario.clave@example.com", "password": "ClaveSegura2026!"},
+    )
+    assert old_login.status_code == 401
+
+    remember_login = client.post(
+        "/api/v1/auth/login",
+        json={
+            "identifier": "usuario.clave@example.com",
+            "password": "NuevaClaveSegura2026!",
+            "remember_me": True,
+        },
+    )
+    assert remember_login.status_code == 200
+    assert remember_login.json()["expires_in"] == 43200 * 60
+
+    session_login = client.post(
+        "/api/v1/auth/login",
+        json={
+            "identifier": "usuario.clave@example.com",
+            "password": "NuevaClaveSegura2026!",
+            "remember_me": False,
+        },
+    )
+    assert session_login.status_code == 200
+    assert session_login.json()["expires_in"] == 480 * 60

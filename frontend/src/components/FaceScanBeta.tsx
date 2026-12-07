@@ -401,7 +401,7 @@ export function FaceScanBeta({ token, userRole, onVerified, onCancel }: FaceScan
         />
         <span>
           Autorizo el uso confidencial de mi foto de DNI y biometría facial (Beta) únicamente para validar
-          identidad y prevenir estafas en AgroMantaro (Ley N° 29733).
+          identidad y prevenir estafas en QhatuAgro (Ley N° 29733).
         </span>
       </label>
 

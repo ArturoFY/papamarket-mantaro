@@ -30,17 +30,17 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      APP_NAME: AgroMantaro
+      APP_NAME: QhatuAgro
       ENVIRONMENT: ${ENVIRONMENT:-production}
       TIMEZONE: America/Lima
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-agromantaro}:${POSTGRES_PASSWORD:-CambiarEstaClaveEnVPS2026!}@postgres:5432/${POSTGRES_DB:-agromantaro}
       UPLOAD_DIR: /app/uploads
       AUTO_SUSPEND_REPORT_THRESHOLD: ${AUTO_SUSPEND_REPORT_THRESHOLD:-3}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-REEMPLAZAR_CON_SECRETO_HEX_64_CHARS_EN_VPS}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8090,http://45.94.66.201:8090}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8090,http://45.94.66.201:8090,https://qhatuagro.duckdns.org,http://qhatuagro.duckdns.org,https://qhatuagro.duckdns.com}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      ADMIN_FULL_NAME: ${ADMIN_FULL_NAME:-Administrador AgroMantaro}
+      ADMIN_FULL_NAME: ${ADMIN_FULL_NAME:-Administrador QhatuAgro}
       ADMIN_DNI: ${ADMIN_DNI:-00000000}
       ADMIN_WHATSAPP: ${ADMIN_WHATSAPP:-+51900000000}
     volumes:
@@ -67,7 +67,7 @@ services:
     networks:
       - internal
 
-  # Perfil opcional HTTPS automático con Let's Encrypt (requerido para cámara Face Scan en vivo en móviles):
+  # Perfil opcional HTTPS automático con Let's Encrypt enlazado SOLO a BIND_IP (45.94.66.201):
   # docker compose --profile tls up -d
   caddy:
     image: caddy:2-alpine
@@ -77,10 +77,10 @@ services:
     depends_on:
       - frontend
     environment:
-      DOMAIN_NAME: ${DOMAIN_NAME:-localhost}
+      DOMAIN_NAME: ${DOMAIN_NAME:-qhatuagro.duckdns.org}
     ports:
-      - "80:80"
-      - "443:443"
+      - "${BIND_IP:-45.94.66.201}:80:80"
+      - "${BIND_IP:-45.94.66.201}:443:443"
     volumes:
       - ./infraestructura/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

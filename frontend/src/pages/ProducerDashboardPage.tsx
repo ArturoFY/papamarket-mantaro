@@ -1005,7 +1005,7 @@ export function ProducerDashboardPage({
               {receivedInquiries.map((inq) => {
                 const buyerWa = inq.buyer_whatsapp
                   ? `https://wa.me/${inq.buyer_whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(
-                      `Hola ${inq.buyer_name}, te respondo de AgroMantaro sobre tu solicitud de ${inq.harvest_title}.`
+                      `Hola ${inq.buyer_name}, te respondo de QhatuAgro sobre tu solicitud de ${inq.harvest_title}.`
                     )}`
                   : null;
                 return (

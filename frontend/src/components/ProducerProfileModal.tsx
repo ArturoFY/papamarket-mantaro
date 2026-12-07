@@ -61,7 +61,7 @@ export function ProducerProfileModal({
   const directWaUrl =
     detail?.whatsapp_phone
       ? `https://wa.me/${detail.whatsapp_phone.replace(/\D/g, '')}?text=${encodeURIComponent(
-          `Hola ${detail.full_name}, vi tu perfil verificado en AgroMantaro y quiero consultar por tus cosechas.`
+          `Hola ${detail.full_name}, vi tu perfil verificado en QhatuAgro y quiero consultar por tus cosechas.`
         )}`
       : null;
 

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import require_roles, require_verified_user
+from app.core.security import hash_password, require_roles, require_verified_user
 from app.core.time_utils import now_lima
 from app.models.entities import (
     Category,
@@ -15,6 +15,7 @@ from app.models.entities import (
     User,
 )
 from app.schemas.moderation import (
+    AdminResetPasswordRequest,
     FraudReportCreateRequest,
     FraudReportOut,
     FraudReportResolveRequest,
@@ -393,6 +394,36 @@ def update_user_moderation_status(
         "user_id": user.id,
         "verification_status": user.verification_status,
         "suspension_reason": user.suspension_reason,
+    }
+
+
+@router.patch(
+    "/moderation/users/{user_id}/password",
+    summary="Cambiar la contraseña de un usuario (solo Admin)",
+)
+def admin_reset_user_password(
+    user_id: int,
+    payload: AdminResetPasswordRequest,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_roles("ADMIN")),
+):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado.")
+
+    user.password_hash = hash_password(payload.new_password)
+    record_audit_event(
+        db,
+        action="ADMIN_RESET_USER_PASSWORD",
+        entity_type="User",
+        entity_id=user.id,
+        actor_user_id=admin_user.id,
+        details={"target_email": user.email},
+    )
+    db.commit()
+    return {
+        "user_id": user.id,
+        "message": f"Contraseña actualizada correctamente para {user.full_name}.",
     }
 
 

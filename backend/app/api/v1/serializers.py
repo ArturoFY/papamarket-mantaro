@@ -183,7 +183,7 @@ def build_inquiry_whatsapp_text(inquiry: ContactInquiry) -> str:
     district = harvest.district.name if harvest and harvest.district else "Valle del Mantaro"
     price_text = f"S/ {float(inquiry.offered_unit_price or harvest.price_per_unit):.2f}"
     parts = [
-        f"Hola {producer.full_name}, te contacto desde AgroMantaro (Comprador Verificado).",
+        f"Hola {producer.full_name}, te contacto desde QhatuAgro (Comprador Verificado).",
         f"Me interesa tu cosecha: {harvest.title} ({float(inquiry.requested_quantity):g} {harvest.unit_type}) en {district}.",
         f"Referencia: {price_text}/{harvest.unit_type} | Entrega: {inquiry.preferred_delivery} | Pago: {inquiry.preferred_payment}.",
     ]

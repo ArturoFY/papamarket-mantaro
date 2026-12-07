@@ -20,4 +20,4 @@ def init_database() -> None:
 
 if __name__ == "__main__":
     init_database()
-    print("[OK] Base de datos AgroMantaro inicializada (sin usuarios/cosechas demo).")
+    print("[OK] Base de datos QhatuAgro inicializada (sin usuarios/cosechas demo).")

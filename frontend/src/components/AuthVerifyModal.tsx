@@ -12,7 +12,7 @@ interface AuthVerifyModalProps {
   pendingUser: UserMe | null;
   pendingToken: string | null;
   onClose: () => void;
-  onAuthSuccess: (token: string, user: UserMe, stayForKyc?: boolean) => void;
+  onAuthSuccess: (token: string, user: UserMe, stayForKyc?: boolean, rememberDevice?: boolean) => void;
   onKycCompleted: (user: UserMe) => void;
 }
 
@@ -31,6 +31,7 @@ export function AuthVerifyModal({
   // Login
   const [identifier, setIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [rememberDevice, setRememberDevice] = useState(true);
 
   // Registro
   const [role, setRole] = useState<'PRODUCER' | 'CONSUMER'>('CONSUMER');
@@ -89,14 +90,14 @@ export function AuthVerifyModal({
     setError(null);
     setLoading(true);
     try {
-      const res = await api.login(identifier.trim(), loginPassword);
+      const res = await api.login(identifier.trim(), loginPassword, rememberDevice);
       if (res.user.verification_status === 'PENDING') {
         setActiveToken(res.access_token);
         setActiveUser(res.user);
-        onAuthSuccess(res.access_token, res.user, true);
+        onAuthSuccess(res.access_token, res.user, true, rememberDevice);
         setTab('verify');
       } else {
-        onAuthSuccess(res.access_token, res.user, false);
+        onAuthSuccess(res.access_token, res.user, false, rememberDevice);
         onClose();
       }
     } catch (err) {
@@ -135,7 +136,7 @@ export function AuthVerifyModal({
       const res = await api.register(payload);
       setActiveToken(res.access_token);
       setActiveUser(res.user);
-      onAuthSuccess(res.access_token, res.user, true);
+      onAuthSuccess(res.access_token, res.user, true, true);
       setTab('verify');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Error al registrar la cuenta.');
@@ -148,19 +149,22 @@ export function AuthVerifyModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
       <div className="modal-card modal-wide">
         <div className="modal-header">
-          <div>
-            <h2 id="auth-modal-title">
-              {tab === 'verify'
-                ? 'Paso 2: Verificación de Identidad (DNI + Face Scan Beta)'
-                : tab === 'register'
-                  ? 'Crear cuenta en AgroMantaro'
-                  : 'Ingresar a AgroMantaro'}
-            </h2>
-            <p className="muted-sm">
-              {tab === 'verify'
-                ? `Cuenta creada para ${activeUser?.full_name || 'ti'}. Completa tu verificación automática para operar sin restricciones.`
-                : 'Comunidad agrícola segura con validación DNI + Face Scan (Beta).'}
-            </p>
+          <div className="auth-modal-brand">
+            <img src="/images/logo-qhatuagro.png" alt="QhatuAgro" className="auth-modal-logo" />
+            <div>
+              <h2 id="auth-modal-title">
+                {tab === 'verify'
+                  ? 'Paso 2: Verificación de Identidad (DNI + Face Scan Beta)'
+                  : tab === 'register'
+                    ? 'Crear cuenta en QhatuAgro'
+                    : 'Ingresar a QhatuAgro'}
+              </h2>
+              <p className="muted-sm">
+                {tab === 'verify'
+                  ? `Cuenta creada para ${activeUser?.full_name || 'ti'}. Completa tu verificación automática para operar sin restricciones.`
+                  : 'Comunidad agrícola segura con validación DNI + Face Scan (Beta).'}
+              </p>
+            </div>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
             <X size={20} />
@@ -216,6 +220,15 @@ export function AuthVerifyModal({
                 onChange={(e) => setLoginPassword(e.target.value)}
                 placeholder="••••••••"
               />
+            </label>
+
+            <label className="consent-checkbox">
+              <input
+                type="checkbox"
+                checked={rememberDevice}
+                onChange={(e) => setRememberDevice(e.target.checked)}
+              />
+              <span>Mantener sesión guardada en este dispositivo (30 días)</span>
             </label>
 
             <button type="submit" className="btn btn-primary" disabled={loading}>

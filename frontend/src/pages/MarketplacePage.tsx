@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
   Filter,
   Lock,
   MapPin,
@@ -43,6 +45,29 @@ export function MarketplacePage({
   const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'top_rated'>('newest');
   const [showFilters, setShowFilters] = useState(false);
 
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+
+  // Conteo de cosechas por distrito para resaltar los distritos con oferta activa
+  const districtCounts = useMemo(() => {
+    const map = new Map<number, number>();
+    harvests.forEach((h) => {
+      map.set(h.district_id, (map.get(h.district_id) || 0) + 1);
+    });
+    return map;
+  }, [harvests]);
+
+  const sortedDistricts = useMemo(() => {
+    return [...districts].sort((a, b) => {
+      const diff = (districtCounts.get(b.id) || 0) - (districtCounts.get(a.id) || 0);
+      return diff !== 0 ? diff : a.name.localeCompare(b.name);
+    });
+  }, [districts, districtCounts]);
+
+  const carouselHarvests = useMemo(() => {
+    if (!selectedDistrictId) return harvests;
+    return harvests.filter((h) => h.district_id === selectedDistrictId);
+  }, [harvests, selectedDistrictId]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = harvests.filter((h) => {
@@ -73,17 +98,25 @@ export function MarketplacePage({
     currentUser !== null &&
     (currentUser.verification_status === 'VERIFIED_BETA' || currentUser.role === 'ADMIN');
 
+  const selectedDistrictName =
+    districts.find((d) => d.id === selectedDistrictId)?.name || 'todos los distritos';
+
+  const scrollCarousel = (dir: -1 | 1) => {
+    if (!carouselRef.current) return;
+    carouselRef.current.scrollBy({ left: dir * 310, behavior: 'smooth' });
+  };
+
   return (
     <div className="page-container">
       <section className="hero-banner">
         <div className="hero-content">
           <div className="hero-badge-row">
-            <span className="hero-pill">Valle del Mantaro • Comercio Directo Sin Intermediarios</span>
+            <span className="hero-pill">QhatuAgro • Valle del Mantaro • Comercio Directo</span>
           </div>
           <h1>Cosechas frescas directo del productor verificado a tu mesa o negocio</h1>
           <p>
             Productores y compradores validados con DNI y Face Scan (Beta). Explora precios reales por
-            campo, revisa la ubicación de cada chacra y negocia directo por WhatsApp.
+            distrito, revisa la ubicación de cada chacra y negocia directo por WhatsApp.
           </p>
           <div className="hero-actions">
             {!currentUser ? (
@@ -127,6 +160,112 @@ export function MarketplacePage({
         </div>
       </section>
 
+      {/* Carrusel interactivo por distritos */}
+      <section className="district-carousel-section" aria-label="Carrusel de productos por distrito">
+        <div className="carousel-header-row">
+          <div>
+            <h2>
+              <MapPin size={19} style={{ verticalAlign: 'text-bottom' }} /> Cosechas por distrito
+            </h2>
+            <p className="muted-sm">
+              Selecciona un distrito para ver al instante los productos disponibles en esa zona (
+              <strong>{selectedDistrictName}</strong>).
+            </p>
+          </div>
+          {carouselHarvests.length > 0 && (
+            <div className="carousel-nav-btns">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => scrollCarousel(-1)}
+                aria-label="Anterior"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => scrollCarousel(1)}
+                aria-label="Siguiente"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="district-pills-bar" role="tablist" aria-label="Filtrar por distrito">
+          <button
+            type="button"
+            className={`district-pill ${selectedDistrictId === null ? 'active' : ''}`}
+            onClick={() => setSelectedDistrictId(null)}
+          >
+            Todos ({harvests.length})
+          </button>
+          {sortedDistricts.map((d) => {
+            const count = districtCounts.get(d.id) || 0;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                className={`district-pill ${selectedDistrictId === d.id ? 'active' : ''} ${
+                  count > 0 ? 'has-items' : ''
+                }`}
+                onClick={() => setSelectedDistrictId(selectedDistrictId === d.id ? null : d.id)}
+              >
+                {d.name} {count > 0 ? `(${count})` : ''}
+              </button>
+            );
+          })}
+        </div>
+
+        {carouselHarvests.length > 0 ? (
+          <div ref={carouselRef} className="harvest-carousel-track">
+            {carouselHarvests.map((h) => {
+              const cover = h.images[0]?.image_url || '/images/mantaro-hero.jpg';
+              const unitLabel = UNIT_SHORT[h.unit_type] || h.unit_type;
+              return (
+                <article key={`car-${h.id}`} className="carousel-card">
+                  <button
+                    type="button"
+                    className="carousel-card-media"
+                    onClick={() => onSelectHarvest(h)}
+                  >
+                    <img src={cover} alt={h.title} loading="lazy" />
+                    <span className="card-cat-tag">{h.district_name}</span>
+                  </button>
+                  <div className="carousel-card-body">
+                    <span className="muted-sm">{h.category_name}</span>
+                    <strong className="carousel-card-title" onClick={() => onSelectHarvest(h)}>
+                      {h.title}
+                    </strong>
+                    <div className="price-inline tabular">
+                      {formatPen(h.price_per_unit)} / {unitLabel}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => onSelectHarvest(h)}
+                    >
+                      {isVerifiedUser ? 'Negociar' : 'Ver producto'}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="empty-inline">
+            <MapPin size={16} />
+            <span>
+              {selectedDistrictId
+                ? `Aún no hay productos publicados en ${selectedDistrictName}. Prueba otro distrito o publica tu cosecha.`
+                : 'Cuando los productores verifiquen su cuenta y publiquen cosechas aparecerán en este carrusel por distrito.'}
+            </span>
+          </div>
+        )}
+      </section>
+
       <section className="catalog-controls">
         <div className="search-bar-row">
           <div className="search-input-wrap">
@@ -154,7 +293,7 @@ export function MarketplacePage({
             className={`cat-pill ${selectedCategoryId === null ? 'active' : ''}`}
             onClick={() => setSelectedCategoryId(null)}
           >
-            Todas ({harvests.length})
+            Todas ({filtered.length})
           </button>
           {categories.map((cat) => (
             <button
@@ -236,7 +375,7 @@ export function MarketplacePage({
           </h3>
           <p className="muted-sm">
             {harvests.length === 0
-              ? 'Sé el primer productor verificado del Valle del Mantaro en publicar tus productos reales.'
+              ? 'Sé el primer productor verificado de QhatuAgro en publicar tus productos reales.'
               : 'Prueba limpiando el buscador o seleccionando otra categoría o distrito.'}
           </p>
           {harvests.length === 0 ? (

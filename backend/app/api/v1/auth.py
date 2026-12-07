@@ -272,7 +272,17 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
             detail=user.suspension_reason or "Cuenta bloqueada por moderación.",
         )
 
-    token, expires_in = create_access_token(user.id, user.role, user.email)
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    exp_minutes = (
+        settings.REMEMBER_TOKEN_EXPIRE_MINUTES
+        if payload.remember_me
+        else settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+    token, expires_in = create_access_token(
+        user.id, user.role, user.email, expires_minutes=exp_minutes
+    )
     return AuthTokenResponse(
         access_token=token,
         expires_in=expires_in,

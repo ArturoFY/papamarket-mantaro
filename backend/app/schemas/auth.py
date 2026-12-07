@@ -26,6 +26,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     identifier: str = Field(..., min_length=3, max_length=150, description="Correo o DNI de 8 dígitos")
     password: str = Field(..., min_length=4, max_length=100)
+    remember_me: bool = True
 
 
 class ProducerProfileOut(BaseModel):

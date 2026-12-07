@@ -41,10 +41,16 @@ def verify_password(plain_password: str, stored_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: int, role: str, email: str) -> tuple[str, int]:
+def create_access_token(
+    user_id: int,
+    role: str,
+    email: str,
+    expires_minutes: int | None = None,
+) -> tuple[str, int]:
     """Firma un token JWT de acceso con tiempo de expiración configurado."""
     settings = get_settings()
-    expires_seconds = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    minutes = expires_minutes if expires_minutes is not None else settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    expires_seconds = minutes * 60
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
