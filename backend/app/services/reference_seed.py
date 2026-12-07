@@ -5,40 +5,63 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.core.time_utils import now_lima
-from app.models.entities import Category, District, SystemSetting, User
+from app.models.entities import Category, District, Harvest, SystemSetting, User
 from app.services.settings_service import KYC_SETTING_KEY
 from app.services.validators import normalize_dni, normalize_peru_whatsapp, slugify_category
 
-# Exactamente los 17 distritos solicitados del Valle del Mantaro (incluyendo Viques)
+# Exactamente los 14 distritos del documento QhatuAgro_Productos_Agricolas_por_Distrito.docx
 MANTARO_DISTRICTS = [
-    ("Huancayo", "Huancayo", -12.0651, -75.2049),
-    ("El Tambo", "Huancayo", -12.0497, -75.2175),
-    ("Chilca", "Huancayo", -12.0836, -75.2039),
-    ("Sapallanga", "Huancayo", -12.1422, -75.1583),
-    ("Sicaya", "Huancayo", -12.0189, -75.2808),
-    ("San Agustín de Cajas", "Huancayo", -11.9881, -75.2492),
-    ("Pilcomayo", "Huancayo", -12.0467, -75.2478),
-    ("Huayucachi", "Huancayo", -12.1333, -75.2314),
-    ("Pucará", "Huancayo", -12.1725, -75.1489),
-    ("Viques", "Huancayo", -12.1642, -75.2353),
-    ("Chupaca", "Chupaca", -12.0608, -75.2881),
     ("Ahuac", "Chupaca", -12.0753, -75.3194),
     ("Chongos Bajo", "Chupaca", -12.1319, -75.2747),
+    ("Chupaca", "Chupaca", -12.0608, -75.2881),
     ("Concepción", "Concepción", -11.9186, -75.3128),
     ("Matahuasi", "Concepción", -11.8831, -75.3519),
     ("Mito", "Concepción", -11.9383, -75.3447),
+    ("Huayucachi", "Huancayo", -12.1333, -75.2314),
+    ("Pilcomayo", "Huancayo", -12.0467, -75.2478),
+    ("Pucará", "Huancayo", -12.1725, -75.1489),
+    ("San Agustín de Cajas", "Huancayo", -11.9881, -75.2492),
+    ("Sapallanga", "Huancayo", -12.1422, -75.1583),
+    ("Sicaya", "Huancayo", -12.0189, -75.2808),
     ("Jauja", "Jauja", -11.7758, -75.4964),
+    ("Viques", "Huancayo", -12.1642, -75.2353),
 ]
 
+# Exclusivamente las 4 categorías agrícolas presentes en el documento
 OFFICIAL_BASE_CATEGORIES = [
-    ("Tubérculos y Raíces", "Papa nativa, papa blanca, oca, olluco, mashua, camote y maca.", "sprout"),
-    ("Hortalizas y Verduras", "Zanahoria, alcachofa, lechuga, cebolla, brócoli, zapallo y coles.", "carrot"),
-    ("Granos y Legumbres", "Quinua, maíz choclo, habas, arveja verde, tarwi, cebada y trigo.", "wheat"),
-    ("Frutas", "Níspero de Matahuasi, palta, lúcuma, tuna, fresa, aguaymanto y durazno.", "apple"),
-    ("Hierbas Aromáticas", "Muña, huacatay, culantro, perejil, manzanilla, cedrón y orégano.", "leaf"),
-    ("Lácteos y Derivados", "Leche fresca de establo, queso andino, requesón, yogurt y mantequilla.", "milk"),
-    ("Huevos, Miel y Otros", "Huevos de corral, miel multifloral, polen, trucha y derivados.", "egg"),
+    (
+        "Tubérculos y Raíces",
+        "Papa, papa nativa, olluco, oca y mashua.",
+        "sprout",
+    ),
+    (
+        "Hortalizas y Verduras",
+        "Zanahoria, cebolla, cebollita china, ajo, beterraga, alcachofa, calabaza, lechuga y apio.",
+        "carrot",
+    ),
+    (
+        "Granos y Legumbres",
+        "Maíz choclo, maíz amiláceo Carhuay, maíz Blanco Urubamba, haba, arveja, quinua, trigo y cebada.",
+        "wheat",
+    ),
+    (
+        "Frutas",
+        "Níspero de Matahuasi y derivados artesanales.",
+        "apple",
+    ),
 ]
+
+OBSOLETE_SEED_EMAILS = {
+    "productor.chilca@qhatuagro.pe",
+    "productor.eltambo@qhatuagro.pe",
+    "productor.huancayo@qhatuagro.pe",
+}
+
+OBSOLETE_CATEGORY_SLUGS = {
+    "hierbas-aromaticas",
+    "lacteos-y-derivados",
+    "huevos-miel-y-otros",
+}
 
 
 def ensure_schema_migrations(engine: Engine) -> None:
@@ -53,37 +76,92 @@ def ensure_schema_migrations(engine: Engine) -> None:
 
 def seed_reference_data(db: Session) -> None:
     """
-    Precarga catálogos de referencia (17 distritos exactos del Valle del Mantaro,
-    7 categorías oficiales y configuración inicial) y crea la cuenta Admin si
-    ADMIN_EMAIL y ADMIN_PASSWORD están definidos en entorno.
+    Sincroniza catálogos de referencia exclusivamente con los 14 distritos y
+    4 categorías agrícolas del documento oficial, limpiando distritos/categorías
+    obsoletos de forma segura para todos los usuarios existentes.
     """
-    existing_districts = {d.name for d in db.scalars(select(District)).all()}
+    allowed_district_names = {name for name, _, _, _ in MANTARO_DISTRICTS}
+    existing_districts = {d.name: d for d in db.scalars(select(District)).all()}
     for name, province, lat, lng in MANTARO_DISTRICTS:
         if name not in existing_districts:
-            db.add(
-                District(
-                    name=name,
-                    province=province,
-                    department="Junín",
-                    latitude=lat,
-                    longitude=lng,
-                )
+            d = District(
+                name=name,
+                province=province,
+                department="Junín",
+                latitude=lat,
+                longitude=lng,
             )
+            db.add(d)
+            existing_districts[name] = d
 
-    existing_slugs = {c.slug for c in db.scalars(select(Category)).all()}
+    db.flush()
+
+    # 1. Eliminar productores semilla de distritos retirados (Chilca, El Tambo, Huancayo)
+    obsolete_seed_users = db.scalars(
+        select(User).where(User.email.in_(OBSOLETE_SEED_EMAILS))
+    ).all()
+    if obsolete_seed_users:
+        obsolete_user_ids = [u.id for u in obsolete_seed_users]
+        for h in db.scalars(select(Harvest).where(Harvest.producer_id.in_(obsolete_user_ids))).all():
+            db.delete(h)
+        db.flush()
+        for u in obsolete_seed_users:
+            if u.producer_profile is not None:
+                db.delete(u.producer_profile)
+            db.delete(u)
+        db.flush()
+
+    # 2. Reasignar cualquier usuario/cosecha real de distritos obsoletos a Pilcomayo y eliminar esos distritos
+    fallback_district = db.scalar(select(District).where(District.name == "Pilcomayo"))
+    obsolete_districts = [
+        d for name, d in existing_districts.items() if name not in allowed_district_names
+    ]
+    if obsolete_districts and fallback_district is not None:
+        obsolete_ids = [d.id for d in obsolete_districts]
+        for u in db.scalars(select(User).where(User.district_id.in_(obsolete_ids))).all():
+            u.district_id = fallback_district.id
+        for h in db.scalars(select(Harvest).where(Harvest.district_id.in_(obsolete_ids))).all():
+            h.district_id = fallback_district.id
+        db.flush()
+        for d in obsolete_districts:
+            db.delete(d)
+        db.flush()
+
+    # 3. Asegurar exclusivamente las 4 categorías agrícolas oficiales y actualizar su descripción
+    existing_cats = {c.slug: c for c in db.scalars(select(Category)).all()}
     for name, desc, icon in OFFICIAL_BASE_CATEGORIES:
         slug = slugify_category(name)
-        if slug not in existing_slugs:
-            db.add(
-                Category(
-                    name=name,
-                    slug=slug,
-                    description=desc,
-                    icon_name=icon,
-                    is_official=True,
-                    is_active=True,
-                )
+        if slug not in existing_cats:
+            cat = Category(
+                name=name,
+                slug=slug,
+                description=desc,
+                icon_name=icon,
+                is_official=True,
+                is_active=True,
             )
+            db.add(cat)
+            existing_cats[slug] = cat
+        else:
+            existing_cats[slug].description = desc
+            existing_cats[slug].is_official = True
+            existing_cats[slug].is_active = True
+
+    db.flush()
+
+    # 4. Limpiar las 3 categorías irrelevantes (Hierbas, Lácteos, Huevos/Miel)
+    fallback_cat = db.scalar(select(Category).where(Category.slug == "tuberculos-y-raices"))
+    obsolete_cats = db.scalars(
+        select(Category).where(Category.slug.in_(OBSOLETE_CATEGORY_SLUGS))
+    ).all()
+    if obsolete_cats and fallback_cat is not None:
+        obsolete_cat_ids = [c.id for c in obsolete_cats]
+        for h in db.scalars(select(Harvest).where(Harvest.category_id.in_(obsolete_cat_ids))).all():
+            h.category_id = fallback_cat.id
+        db.flush()
+        for c in obsolete_cats:
+            db.delete(c)
+        db.flush()
 
     if db.get(SystemSetting, KYC_SETTING_KEY) is None:
         db.add(SystemSetting(key=KYC_SETTING_KEY, value="true"))
@@ -108,7 +186,7 @@ def seed_reference_data(db: Session) -> None:
             dni_conflict = db.scalar(select(User).where(User.dni == dni))
             phone_conflict = db.scalar(select(User).where(User.whatsapp_phone == whatsapp))
             if dni_conflict is None and phone_conflict is None:
-                default_district = db.scalar(select(District).where(District.name == "Huancayo"))
+                default_district = db.scalar(select(District).where(District.name == "Pilcomayo"))
                 db.add(
                     User(
                         full_name=(settings.ADMIN_FULL_NAME or "Administrador QhatuAgro").strip(),

@@ -489,7 +489,7 @@ export function ProducerDashboardPage({
                   minLength={3}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ej. Papa Amarilla Tumbay, Queso Fresco, Quinua..."
+                  placeholder="Ej. Papa Nativa, Maíz Choclo, Zanahoria, Quinua..."
                 />
               </label>
 

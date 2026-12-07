@@ -114,9 +114,11 @@ def test_clean_startup_zero_demo_users_and_harvests(client):
     harvests = client.get("/api/v1/harvests").json()
     producers = client.get("/api/v1/producers").json()
 
-    assert len(districts) == 17
-    assert any(d["name"] == "Viques" for d in districts)
-    assert len(categories) == 7
+    assert len(districts) == 14
+    district_names = {d["name"] for d in districts}
+    assert "Viques" in district_names
+    assert not ({"Huancayo", "El Tambo", "Chilca"} & district_names)
+    assert len(categories) == 4
     assert all(c["is_official"] is True for c in categories)
     assert harvests == []
     assert producers == []
