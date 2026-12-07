@@ -1,3 +1,4 @@
+from decimal import Decimal
 from sqlalchemy import inspect, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -5,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.core.time_utils import now_lima
-from app.models.entities import Category, District, Harvest, SystemSetting, User
+from app.models.entities import Category, ContactInquiry, District, Harvest, SystemSetting, User
 from app.services.settings_service import KYC_SETTING_KEY
 from app.services.validators import normalize_dni, normalize_peru_whatsapp, slugify_category
 
@@ -165,6 +166,17 @@ def seed_reference_data(db: Session) -> None:
 
     if db.get(SystemSetting, KYC_SETTING_KEY) is None:
         db.add(SystemSetting(key=KYC_SETTING_KEY, value="true"))
+
+    # 5. Consistencia de precios en solicitudes existentes: adecuarlas al precio del productor
+    for inq in db.scalars(select(ContactInquiry)).all():
+        harv = db.get(Harvest, inq.harvest_id)
+        if harv is not None:
+            producer_price = Decimal(str(harv.price_per_unit))
+            qty = Decimal(str(inq.requested_quantity))
+            expected_total = (qty * producer_price).quantize(Decimal("0.01"))
+            if inq.offered_unit_price != producer_price or inq.estimated_total_pen != expected_total:
+                inq.offered_unit_price = producer_price
+                inq.estimated_total_pen = expected_total
 
     db.flush()
 

@@ -64,11 +64,7 @@ def create_inquiry(
             detail="No puedes registrar una intención de compra sobre tu propia cosecha.",
         )
 
-    unit_price = (
-        Decimal(str(payload.offered_unit_price))
-        if payload.offered_unit_price is not None
-        else Decimal(str(harvest.price_per_unit))
-    )
+    unit_price = Decimal(str(harvest.price_per_unit))
     qty = Decimal(str(payload.requested_quantity))
     estimated_total = (qty * unit_price).quantize(Decimal("0.01"))
 
@@ -77,9 +73,7 @@ def create_inquiry(
         buyer_id=current_user.id,
         producer_id=harvest.producer_id,
         requested_quantity=qty,
-        offered_unit_price=Decimal(str(payload.offered_unit_price))
-        if payload.offered_unit_price is not None
-        else None,
+        offered_unit_price=unit_price,
         estimated_total_pen=estimated_total,
         preferred_delivery=payload.preferred_delivery.strip().upper(),
         preferred_payment=payload.preferred_payment.strip().upper(),

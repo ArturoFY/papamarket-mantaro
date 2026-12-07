@@ -39,7 +39,6 @@ export function HarvestDetailModal({
 }: HarvestDetailModalProps) {
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [qty, setQty] = useState('1');
-  const [offeredPrice, setOfferedPrice] = useState('');
   const [delivery, setDelivery] = useState('RECOJO_CHACRA');
   const [payment, setPayment] = useState('YAPE');
   const [message, setMessage] = useState('');
@@ -57,6 +56,8 @@ export function HarvestDetailModal({
   const photos = harvest.images.map((img) => img.image_url);
   const activePhoto = photos[activePhotoIdx] || '/images/mantaro-hero.jpg';
   const unitLabel = UNIT_SHORT[harvest.unit_type] || harvest.unit_type;
+  const parsedQty = Math.max(Number(qty) || harvest.min_order_quantity || 1, 0);
+  const estimatedTotal = parsedQty * harvest.price_per_unit;
 
   const handleSubmitInquiry = async (e: FormEvent) => {
     e.preventDefault();
@@ -68,7 +69,6 @@ export function HarvestDetailModal({
         {
           harvest_id: harvest.id,
           requested_quantity: Number(qty) || harvest.min_order_quantity,
-          offered_unit_price: offeredPrice.trim() ? Number(offeredPrice) : null,
           preferred_delivery: delivery,
           preferred_payment: payment,
           message: message.trim(),
@@ -344,17 +344,18 @@ export function HarvestDetailModal({
                         onChange={(e) => setQty(e.target.value)}
                       />
                     </label>
-                    <label className="field">
-                      <span>Tu oferta por {unitLabel} (S/, opcional)</span>
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0.1"
-                        value={offeredPrice}
-                        onChange={(e) => setOfferedPrice(e.target.value)}
-                        placeholder={String(harvest.price_per_unit)}
-                      />
-                    </label>
+                    <div className="field">
+                      <span>Precio del productor / Total estimado</span>
+                      <div
+                        className="panel-card tabular"
+                        style={{ padding: '0.5rem 0.7rem', background: 'var(--bg-canvas)' }}
+                      >
+                        <strong>{formatPen(harvest.price_per_unit)}</strong> / {unitLabel}
+                        <div className="muted-sm">
+                          Total estimado: <strong>{formatPen(estimatedTotal)}</strong>
+                        </div>
+                      </div>
+                    </div>
                     <label className="field">
                       <span>Entrega preferida</span>
                       <select value={delivery} onChange={(e) => setDelivery(e.target.value)}>
